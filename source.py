@@ -9,12 +9,15 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from typing import Annotated, Optional
 from schemas import ConversationRecord # schemas.py es donde estan los modelos de pydantic
 from verifications import check_acceso_chunks # verifications.py es donde esta la funciones de verificacion
+import polars as pl
+import random
+
 
 app = FastAPI(title="Fuente Wildcaht", version="0.1.0")
 load_dotenv(override=True)
 
 DATA_ROOT = Path(__file__).parent
-parquet_path = "data/wildchat_parquet"
+parquet_path = "data/wildchat_parquet_con_ids" # TODO: Cambiar cuando acabe preprocesado
 
 
 # Verificacion de archivos
@@ -42,12 +45,66 @@ def require_key(key: str | None = Security(key_header)) -> None:
             headers={"WWW-Authenticate": "APIKey"},
         )
         
+        
+def obtener_chunk_directo(id_buscado: int, total_ids: int = 990372) -> tuple[str,bool]:
+    if id_buscado < 1 or id_buscado > total_ids:
+        return f"ID {id_buscado} fuera de rango (1 - {total_ids})", False
+
+    # Cada chunk tiene 50,000 filas
+    num_chunk = ((id_buscado - 1) // 50000) + 1
+    return f"procesado_train_chunk_{num_chunk:03d}.parquet", True # TODO: modificar en caso de cambio de nombre
+    
+        
+def obtener_registro_por_id(id: int) -> ConversationRecord:
+    res, code = obtener_chunk_directo(id)
+    if not code:
+        # Regresar Error
+        raise HTTPException(status_code=404, detail="Record not found")
+    
+    parquet_file = DATA_ROOT / parquet_path / res
+    df_row = (
+        pl.scan_parquet(parquet_file)
+        .filter(pl.col("id") == id)
+        .collect()
+    )
+    if df_row.is_empty():
+        raise ValueError(f"Fila {id} no encontrada en {parquet_file}")
+    
+    raw_dict = df_row.to_dicts()[0]
+    
+    # Pydantic v2 se encarga de parsear y mapear con los alias automáticamente
+    try:
+        return ConversationRecord.model_validate(raw_dict)
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error de validación al mapear el ID {id} a ConversationRecord: {str(e)}"
+        )
+
+def obtener_fila_general() -> ConversationRecord:
+    while True:
+        val_int = random.randint(1, 990372)
+        record = obtener_registro_por_id(val_int)
+        if record.verificacion_basica:
+            return record
+        continue
+    
+        
+        
 @app.get("/health")
 def health() -> dict[str,str]:
     return {"status": "ok"}
 
 @app.get("/v1/fila", response_model=ConversationRecord)
 def get_fila(
-    id: Optional[str] = Query(None, description="ID del registro a buscar (solo admins)"),
+    id: Optional[int] = Query(None, description="ID del registro a buscar (solo admins)"),
+    key: str | None = Security(key_header)
 ):
-    return 
+    # Si se solicita un ID específico, se exige autenticación de administrador
+    if id is not None:
+        require_key(key)
+        # TODO: Lógica para buscar por ID específico usando obtener_chunk_directo(id)
+        return obtener_registro_por_id(id)
+
+    # Si no hay ID, se devuelve una fila estándar/aleatoria sin pedir API Key
+    return obtener_fila_general()
