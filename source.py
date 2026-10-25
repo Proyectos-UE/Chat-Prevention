@@ -44,7 +44,12 @@ def require_key(key: str | None = Security(key_header)) -> None:
             401, "Invalid credentials",
             headers={"WWW-Authenticate": "APIKey"},
         )
-        
+
+def check_es_admin(key: str | None = Security(key_header)) -> bool:
+    """Verifica si la API Key es válida sin lanzar excepciones (retorna booleano)."""
+    if key is None:
+        return False
+    return secrets.compare_digest(key.encode(), ADMIN_API_KEY.encode())
         
 def obtener_chunk_directo(id_buscado: int, total_ids: int = 990372) -> tuple[str,bool]:
     if id_buscado < 1 or id_buscado > total_ids:
@@ -55,7 +60,7 @@ def obtener_chunk_directo(id_buscado: int, total_ids: int = 990372) -> tuple[str
     return f"procesado_train_chunk_{num_chunk:03d}.parquet", True # TODO: modificar en caso de cambio de nombre
     
         
-def obtener_registro_por_id(id: int) -> ConversationRecord:
+def obtener_registro_por_id(id: int, is_admin: bool) -> ConversationRecord:
     res, code = obtener_chunk_directo(id)
     if not code:
         # Regresar Error
@@ -74,18 +79,25 @@ def obtener_registro_por_id(id: int) -> ConversationRecord:
     
     # Pydantic v2 se encarga de parsear y mapear con los alias automáticamente
     try:
-        return ConversationRecord.model_validate(raw_dict)
+        obj = ConversationRecord.model_validate(raw_dict)
+        if not is_admin and not obj.verificacion_basica:
+            raise HTTPException(status_code=401, detail="No tienes permisos de ver este registro")
+        return obj
+            
+            
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"Error de validación al mapear el ID {id} a ConversationRecord: {str(e)}"
         )
 
-def obtener_fila_general() -> ConversationRecord:
+
+# TODO: Hacer esto que no sea slop
+def obtener_fila_general(is_admin: bool) -> ConversationRecord:
     while True:
         val_int = random.randint(1, 990372)
-        record = obtener_registro_por_id(val_int)
-        if record.verificacion_basica:
+        record = obtener_registro_por_id(val_int, True)
+        if record.verificacion_basica or is_admin:
             return record
         continue
     
@@ -104,7 +116,7 @@ def get_fila(
     if id is not None:
         require_key(key)
         # TODO: Lógica para buscar por ID específico usando obtener_chunk_directo(id)
-        return obtener_registro_por_id(id)
+        return obtener_registro_por_id(id, check_es_admin(key))
 
     # Si no hay ID, se devuelve una fila estándar/aleatoria sin pedir API Key
-    return obtener_fila_general()
+    return obtener_fila_general(check_es_admin(key))
