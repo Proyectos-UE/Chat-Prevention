@@ -2,6 +2,7 @@ import gc
 import glob
 import os
 import polars as pl
+from pathlib import Path
 
 
 def procesar_parquets_grandes(
@@ -87,7 +88,9 @@ def procesar_parquets_grandes(
 
 # Ejemplo de ejecución para tu estructura de carpetas:
 if __name__ == "__main__":
-    DIR_ENTRADA = r"C:\Users\rafap\OneDrive\Documentos\Github\Chat-Prevention\data\wildchat_parquet"  # Ruta donde están tus archivos
-    DIR_SALIDA = r"C:\Users\rafap\OneDrive\Documentos\Github\Chat-Prevention\data\wildchat_parquet_con_ids"
+    DATA_ROOT = Path(__file__).parent.parent
+
+    DIR_ENTRADA = DATA_ROOT / "data\wildchat_parquet"  # Ruta donde están tus archivos
+    DIR_SALIDA = DATA_ROOT / "data\wildchat_parquet_con_ids"
 
     procesar_parquets_grandes(DIR_ENTRADA, DIR_SALIDA)

@@ -101,7 +101,27 @@ def obtener_fila_general(is_admin: bool) -> ConversationRecord:
             return record
         continue
     
-        
+def obtener_seccion(offset: int | None, is_admin: bool) -> list[ConversationRecord]:
+    parquet_files = str(DATA_ROOT / parquet_path / "*.parquet")
+    if offset == None: offset = 0
+    
+    if is_admin:        
+        df_row = (
+            pl.scan_parquet(parquet_files)
+            .slice(offset=offset, length=20)
+            .collect()
+        )
+    else:
+        df_row = (
+            pl.scan_parquet(parquet_files)
+            .filter((pl.col("toxic") == False) & (pl.col("redacted") == False))
+            .slice(offset=offset, length=20)
+            .collect()
+        )
+    return [ConversationRecord.model_validate(row) for row in df_row.to_dicts()]
+
+
+
         
 @app.get("/health")
 def health() -> dict[str,str]:
@@ -109,7 +129,7 @@ def health() -> dict[str,str]:
 
 @app.get("/v1/fila", response_model=ConversationRecord)
 def get_fila(
-    id: Optional[int] = Query(None, description="ID del registro a buscar (solo admins)"),
+    id: Optional[int] = Query(None, description="ID del registro a buscar"),
     key: str | None = Security(key_header)
 ):
     # Si se solicita un ID específico, se exige autenticación de administrador
@@ -120,3 +140,10 @@ def get_fila(
 
     # Si no hay ID, se devuelve una fila estándar/aleatoria sin pedir API Key
     return obtener_fila_general(check_es_admin(key))
+
+@app.get("/v1/seccion", response_model=list[ConversationRecord])
+def get_seccion(
+    offset: int | None = Query(None, description="ID del registro a buscar"),
+    key: str | None = Security(key_header)
+):
+    return obtener_seccion(offset,check_es_admin(key))
