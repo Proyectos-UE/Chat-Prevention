@@ -62,6 +62,23 @@ class TestSourceAPI(unittest.TestCase):
         # TODO: comprobar que devuelve 400
         pass
 
+    # /v1/chunk/{chunk_id}
+    def test_get_chunk_requires_admin(self):
+        # TODO: hacer GET /v1/chunk/1 sin cabecera X-API-Key
+        # TODO: comprobar que devuelve 401
+        pass
+
+    def test_get_chunk_returns_rows_for_admin(self):
+        # TODO: hacer GET /v1/chunk/1 con X-API-Key válido
+        # TODO: comprobar que devuelve 200
+        # TODO: comprobar que el resultado es una lista
+        pass
+
+    def test_get_chunk_missing_returns_404(self):
+        # TODO: hacer GET /v1/chunk/999 con X-API-Key válido
+        # TODO: comprobar que devuelve 404
+        pass
+
 
 if __name__ == "__main__":
     unittest.main()
