@@ -28,10 +28,7 @@ CP/
 ├── .env
 ├── .gitignore
 ├── readme.md
-├── trabajo_previo/
-│   └── checar.ipynb
-│   └── creacion_ids.py
-│   └── readme.py
+
 
 
 ## Requisitos previos
