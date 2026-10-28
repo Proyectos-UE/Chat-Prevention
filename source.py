@@ -92,33 +92,25 @@ def obtener_registro_por_id(id: int, is_admin: bool) -> ConversationRecord:
         )
 
 
-# TODO: Hacer esto que no sea slop
 def obtener_fila_general(is_admin: bool) -> ConversationRecord:
     while True:
-        val_int = random.randint(1, 990372)
-        record = obtener_registro_por_id(val_int, True)
+        candidate_id = random.randint(1, 990372)
+        record = obtener_registro_por_id(candidate_id, True)
         if record.verificacion_basica or is_admin:
             return record
-        continue
-    
+
+
 def obtener_seccion(offset: int | None, is_admin: bool) -> list[ConversationRecord]:
     parquet_files = str(DATA_ROOT / parquet_path / "*.parquet")
-    if offset == None: offset = 0
-    
-    if is_admin:        
-        df_row = (
-            pl.scan_parquet(parquet_files)
-            .slice(offset=offset, length=20)
-            .collect()
-        )
-    else:
-        df_row = (
-            pl.scan_parquet(parquet_files)
-            .filter((pl.col("toxic") == False) & (pl.col("redacted") == False))
-            .slice(offset=offset, length=20)
-            .collect()
-        )
-    return [ConversationRecord.model_validate(row) for row in df_row.to_dicts()]
+    if offset is None:
+        offset = 0
+
+    query = pl.scan_parquet(parquet_files)
+    if not is_admin:
+        query = query.filter((pl.col("toxic") == False) & (pl.col("redacted") == False))
+
+    rows = query.slice(offset=offset, length=20).collect()
+    return [ConversationRecord.model_validate(row) for row in rows.to_dicts()]
 
 
 
