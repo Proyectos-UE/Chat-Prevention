@@ -122,11 +122,12 @@ def obtener_seccion(offset: int | None, is_admin: bool) -> list[ConversationReco
 
 
 
-        
+#Endpoint de salud    
 @app.get("/health")
 def health() -> dict[str,str]:
     return {"status": "ok"}
 
+#Endpoint para obtener un registro específico o una fila aleatoria, dependiendo de si se proporciona un ID
 @app.get("/v1/fila", response_model=ConversationRecord)
 def get_fila(
     id: Optional[int] = Query(None, description="ID del registro a buscar"),
@@ -134,18 +135,36 @@ def get_fila(
 ):
     # Si se solicita un ID específico, se exige autenticación de administrador
     if id is not None:
+        if id < 1 or id > 990372:
+            raise HTTPException(status_code=400, detail="ID fuera de rango (1 - 990372)")
         require_key(key)
-        # TODO: Lógica para buscar por ID específico usando obtener_chunk_directo(id)
         return obtener_registro_por_id(id, check_es_admin(key))
+
+    if not parquet_path:
+        raise HTTPException(status_code=500, detail="Ruta de parquet no configurada")
+    if not (DATA_ROOT / parquet_path).exists():
+        raise HTTPException(status_code=500, detail=f"Ruta de parquet {DATA_ROOT / parquet_path} no encontrada")
 
     # Si no hay ID, se devuelve una fila estándar/aleatoria sin pedir API Key
     return obtener_fila_general(check_es_admin(key))
 
+#Endpoint para obtener una sección de 20 registros, accesible para todos
 @app.get("/v1/seccion", response_model=list[ConversationRecord])
 def get_seccion(
     offset: int | None = Query(None, description="ID del registro a buscar"),
     key: str | None = Security(key_header)
-):
+):  
+    if offset is not None and offset < 0:
+        raise HTTPException(status_code=400, detail="Offset no puede ser negativo")
+    if offset is not None and offset > 990372:
+        raise HTTPException(status_code=400, detail="Offset fuera de rango (0 - 990372)")
+    if offset is None:
+        offset = 0  # Valor por defecto si no se proporciona offset
+    if not parquet_path:
+        raise HTTPException(status_code=500, detail="Ruta de parquet no configurada")
+    if not (DATA_ROOT / parquet_path).exists():
+        raise HTTPException(status_code=500, detail=f"Ruta de parquet {DATA_ROOT / parquet_path} no encontrada")
+
     return obtener_seccion(offset,check_es_admin(key))
 
 #Endpoint para obtener un chunk completo, solo accesible para administradores
@@ -154,11 +173,32 @@ def get_chunk(
     chunk_id: int,
     key: str | None = Security(key_header)
 ):
+    if chunk_id < 1:
+        raise HTTPException(status_code=400, detail="chunk_id debe ser un entero positivo")
+
     require_key(key)
+
+    if not parquet_path:
+        raise HTTPException(status_code=500, detail="Ruta de parquet no configurada")
+    if not (DATA_ROOT / parquet_path).exists():
+        raise HTTPException(status_code=500, detail=f"Ruta de parquet {DATA_ROOT / parquet_path} no encontrada")
+
     parquet_file = DATA_ROOT / parquet_path / f"procesado_train_chunk_{chunk_id:03d}.parquet"
-    
+
     if not parquet_file.exists():
         raise HTTPException(status_code=404, detail=f"Chunk {chunk_id} no encontrado")
-    
-    df_chunk = pl.read_parquet(parquet_file)
+    if not parquet_file.is_file():
+        raise HTTPException(status_code=400, detail=f"Chunk {chunk_id} no es un archivo válido")
+
+    try:
+        df_chunk = pl.read_parquet(parquet_file)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=f"No tienes permisos para leer el chunk {chunk_id}") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"Chunk {chunk_id} no encontrado") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail=f"El almacenamiento del chunk {chunk_id} no está disponible") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Error al leer el chunk {chunk_id}: {str(exc)}") from exc
+
     return [ConversationRecord.model_validate(row) for row in df_chunk.to_dicts()]
