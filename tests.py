@@ -40,44 +40,54 @@ class TestSourceAPI(unittest.TestCase):
 
     # /v1/seccion
     def test_get_seccion_returns_rows(self):
-        # TODO: hacer GET /v1/seccion
-        # TODO: comprobar que devuelve 200
-        # TODO: comprobar que el resultado es una lista
-        pass
+        response = self.client.get("/v1/seccion")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.json(), list)
 
     def test_get_seccion_without_admin_filters_unsafe_records(self):
-        # TODO: hacer GET /v1/seccion sin clave
-        # TODO: comprobar que devuelve 200
-        # TODO: comprobar que solo aparecen registros con toxic == False y redacted == False
-        pass
+        response = self.client.get("/v1/seccion")
+        self.assertEqual(response.status_code, 200)
+        records = response.json()
+        self.assertIsInstance(records, list)
+        self.assertTrue(len(records) > 0)
+        for record in records:
+            self.assertFalse(record.get("toxic"))
+            self.assertFalse(record.get("redacted"))
 
     def test_get_seccion_with_admin_returns_all_rows(self):
-        # TODO: hacer GET /v1/seccion con X-API-Key válido
-        # TODO: comprobar que devuelve 200
-        # TODO: comprobar que incluye registros que no son seguros
-        pass
+        response = self.client.get(
+            "/v1/seccion", headers={"X-API-Key": "test-admin"}
+        )
+        self.assertEqual(response.status_code, 200)
+        records = response.json()
+        self.assertIsInstance(records, list)
+        has_unsafe = any(
+            record.get("toxic") or record.get("redacted") for record in records
+        )
+        self.assertTrue(has_unsafe)
 
     def test_get_seccion_negative_offset_returns_400(self):
-        # TODO: hacer GET /v1/seccion?offset=-1
-        # TODO: comprobar que devuelve 400
-        pass
+        response = self.client.get("/v1/seccion?offset=-1")
+        self.assertEqual(response.status_code, 400)
 
     # /v1/chunk/{chunk_id}
     def test_get_chunk_requires_admin(self):
-        # TODO: hacer GET /v1/chunk/1 sin cabecera X-API-Key
-        # TODO: comprobar que devuelve 401
-        pass
+        response = self.client.get("/v1/chunk/1")
+        self.assertEqual(response.status_code, 401)
 
     def test_get_chunk_returns_rows_for_admin(self):
-        # TODO: hacer GET /v1/chunk/1 con X-API-Key válido
-        # TODO: comprobar que devuelve 200
-        # TODO: comprobar que el resultado es una lista
-        pass
+        response = self.client.get(
+            "/v1/chunk/1", headers={"X-API-Key": "test-admin"}
+        )
+        self.assertEqual(response.status_code, 200)
+        records = response.json()
+        self.assertIsInstance(records, list)
 
     def test_get_chunk_missing_returns_404(self):
-        # TODO: hacer GET /v1/chunk/999 con X-API-Key válido
-        # TODO: comprobar que devuelve 404
-        pass
+        response = self.client.get(
+            "/v1/chunk/999", headers={"X-API-Key": "test-admin"}
+        )
+        self.assertEqual(response.status_code, 404)
 
 
 if __name__ == "__main__":
