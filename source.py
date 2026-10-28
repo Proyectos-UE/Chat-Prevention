@@ -147,3 +147,18 @@ def get_seccion(
     key: str | None = Security(key_header)
 ):
     return obtener_seccion(offset,check_es_admin(key))
+
+#Endpoint para obtener un chunk completo, solo accesible para administradores
+@app.get("/v1/chunk/{chunk_id}", response_model=list[ConversationRecord])
+def get_chunk(
+    chunk_id: int,
+    key: str | None = Security(key_header)
+):
+    require_key(key)
+    parquet_file = DATA_ROOT / parquet_path / f"procesado_train_chunk_{chunk_id:03d}.parquet"
+    
+    if not parquet_file.exists():
+        raise HTTPException(status_code=404, detail=f"Chunk {chunk_id} no encontrado")
+    
+    df_chunk = pl.read_parquet(parquet_file)
+    return [ConversationRecord.model_validate(row) for row in df_chunk.to_dicts()]
