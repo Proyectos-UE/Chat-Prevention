@@ -55,8 +55,8 @@ def obtener_chunk_directo(id_buscado: int, total_ids: int = 990372) -> tuple[str
     if id_buscado < 1 or id_buscado > total_ids:
         return f"ID {id_buscado} fuera de rango (1 - {total_ids})", False
 
-    # Cada chunk tiene 50,000 filas
-    num_chunk = ((id_buscado - 1) // 50000) + 1
+    # Cada chunk tiene 10,000 filas
+    num_chunk = ((id_buscado - 1) // 10000) + 1
     return f"procesado_train_chunk_{num_chunk:03d}.parquet", True # TODO: modificar en caso de cambio de nombre
     
         
