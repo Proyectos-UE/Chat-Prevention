@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 class TestSourceAPI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        os.environ["ADMIN_API_KEY"] = "test-admin"
+        os.environ["ADMIN_API_KEY"] = "test-admin" # Llamarlo como lo llamaste en el .env
 
         import source
         cls.app_module = importlib.reload(source)
@@ -73,7 +73,7 @@ class TestSourceAPI(unittest.TestCase):
         response = self.client.get("/v1/chunk/1")
         assert response.status_code == 401
         
-
+    # Falla si los chunks no estan particionarios pequeños, puede fallar se arreglara luego
     def test_get_chunk_returns_rows_for_admin(self):
         response = self.client.get(
             "/v1/chunk/1", headers={"X-API-Key": "test-admin"}
