@@ -122,7 +122,7 @@ Antes de arrancar la API, verifica que los archivos Parquet esperados existen en
 Desde la raíz del proyecto y con el entorno virtual activado:
 
 ```bash
-uvicorn API:app --reload
+uvicorn source:app --reload
 ```
 
 Este comando supone que el archivo principal se llama `API.py` y que la instancia de FastAPI se llama `app`.
