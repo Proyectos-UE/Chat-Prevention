@@ -7,8 +7,8 @@ from fastapi import Depends, FastAPI, HTTPException, Security, Query
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from typing import Annotated, Optional
-from schemas import ConversationRecord # schemas.py es donde estan los modelos de pydantic
-from verifications import check_acceso_chunks # verifications.py es donde esta la funciones de verificacion
+from api_externa_simulada.schemas import ConversationRecord # schemas.py es donde estan los modelos de pydantic
+from api_externa_simulada.verifications import check_acceso_chunks # verifications.py es donde esta la funciones de verificacion
 import polars as pl
 import random
 

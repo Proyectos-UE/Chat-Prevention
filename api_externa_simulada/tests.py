@@ -10,7 +10,7 @@ class TestSourceAPI(unittest.TestCase):
     def setUpClass(cls):
         os.environ["ADMIN_API_KEY"] = "test-admin" # Llamarlo como lo llamaste en el .env
 
-        import source
+        import api_externa_simulada.source as source
         cls.app_module = importlib.reload(source)
         cls.client = TestClient(cls.app_module.app)
 
@@ -29,6 +29,16 @@ class TestSourceAPI(unittest.TestCase):
     def test_get_fila_with_id_requires_admin(self):
         response = self.client.get("/v1/fila?id=1")
         assert response.status_code == 401
+
+    def test_get_fila_with_id_rejects_incorrect_api_key(self):
+        response = self.client.get(
+            "/v1/fila?id=1", headers={"X-API-Key": "incorrect-key"}
+        )
+        assert response.status_code == 401
+
+    def test_get_fila_with_malformed_id_returns_422(self):
+        response = self.client.get("/v1/fila?id=not-an-integer")
+        assert response.status_code == 422
 
     def test_get_fila_invalid_id_returns_400(self):
         response = self.client.get(
@@ -72,7 +82,17 @@ class TestSourceAPI(unittest.TestCase):
     def test_get_chunk_requires_admin(self):
         response = self.client.get("/v1/chunk/1")
         assert response.status_code == 401
-        
+
+    def test_get_chunk_rejects_incorrect_api_key(self):
+        response = self.client.get(
+            "/v1/chunk/1", headers={"X-API-Key": "incorrect-key"}
+        )
+        assert response.status_code == 401
+
+    def test_get_chunk_with_malformed_id_returns_422(self):
+        response = self.client.get("/v1/chunk/not-an-integer")
+        assert response.status_code == 422
+
     # Falla si los chunks no estan particionarios pequeños, puede fallar se arreglara luego
     def test_get_chunk_returns_rows_for_admin(self):
         response = self.client.get(
