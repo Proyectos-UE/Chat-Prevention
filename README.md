@@ -122,7 +122,7 @@ Antes de arrancar la API, verifica que los archivos Parquet esperados existen en
 Desde la raíz del proyecto y con el entorno virtual activado:
 
 ```bash
-uvicorn API:app --reload
+uvicorn source:app --reload
 ```
 
 Este comando supone que el archivo principal se llama `API.py` y que la instancia de FastAPI se llama `app`.
@@ -242,12 +242,14 @@ La API contempla, entre otros, los siguientes casos:
 |---|---|
 | 200 | Petición correcta |
 | 400 | Parámetros o identificadores no válidos |
-| 403 | Acceso denegado o permisos insuficientes, según la operación |
+| 401 | Falta la API Key o es incorrecta en una operación protegida. |
+| 403 | No se puede leer un archivo del chunk por falta de permisos; se devuelve en `GET /v1/chunk/{chunk_id}`. |
 | 404 | Recurso o chunk no encontrado |
+| 422 | Entrada malformada o incompatible con el tipo esperado, por ejemplo un ID no entero. |
 | 500 | Error de configuración o fallo interno |
 | 503 | Almacenamiento no disponible |
 
-La respuesta exacta depende del endpoint y del punto en el que se detecte el error. La respuesta de autenticación también depende de cómo estén implementadas `require_key()` y `check_es_admin()`.
+El 401 se devuelve para una clave ausente o inválida en los endpoints que exigen autenticación. El 422 corresponde a errores de validación de FastAPI antes de ejecutar el endpoint. El 403 es distinto: indica que la autenticación ya pasó, pero el servidor no tiene permiso para leer el archivo del chunk.
 
 ## Pruebas manuales
 
@@ -273,4 +275,10 @@ Se recomienda comprobar, como mínimo:
 
 ## Pruebas automatizadas
 
-Las pruebas automatizadas se documentan en la rama `test`. Consulta el README de dicha rama para conocer cómo ejecutarlas y cómo comprobar los casos correctos, inválidos y de acceso no autorizado.
+Desde la raíz del repositorio, ejecuta las pruebas con:
+
+```bash
+python -m unittest api_externa_simulada.tests
+```
+
+La suite comprueba, entre otros casos, que una API Key incorrecta en un endpoint protegido devuelve 401, que los IDs malformados devuelven 422 y que los errores de rango devuelven 400. El 403 documentado corresponde a la falta de permisos de lectura de un archivo de chunk.
