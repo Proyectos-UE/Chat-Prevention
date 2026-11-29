@@ -194,3 +194,113 @@ def get_chunk(
         raise HTTPException(status_code=500, detail=f"Error al leer el chunk {chunk_id}: {str(exc)}") from exc
 
     return [ConversationRecord.model_validate(row) for row in df_chunk.to_dicts()]
+
+
+
+
+# Endpoint v2 para conseguir una seccion con logica de cursor
+
+# Esta variables luego se deberan trasladar a .env
+TOTAL_IDS = 990372
+CHUNK_SIZE = 10000
+
+
+class SeccionCursorResponse(BaseModel):
+    items: list[ConversationRecord]
+    next_cursor: Optional[int] = Field(
+        None,
+        description="Último ID de esta página. Envíalo como 'cursor' en la siguiente petición.",
+    )
+    has_more: bool = Field(
+        ...,
+        description="True si existen más registros disponibles después de esta página.",
+    )
+
+
+def obtener_seccion_cursor(
+    cursor: int | None,
+    limit: int,
+    is_admin: bool,
+    total_ids: int = TOTAL_IDS,
+) -> SeccionCursorResponse:
+    start_id = 1 if cursor is None else cursor + 1
+
+    # Si el cursor ya alcanzó o superó el último ID, devolvemos página vacía válida
+    if start_id > total_ids:
+        return SeccionCursorResponse(items=[], next_cursor=None, has_more=False)
+
+    start_chunk = ((start_id - 1) // CHUNK_SIZE) + 1
+    end_chunk = ((total_ids - 1) // CHUNK_SIZE) + 1
+
+    # Construimos la lista ordenada solo desde el chunk donde empieza el cursor
+    base_dir = DATA_ROOT / parquet_path
+    archivos_candidatos = [
+        base_dir / f"procesado_train_chunk_{c:03d}.parquet"
+        for c in range(start_chunk, end_chunk + 1)
+    ]
+    archivos_existentes = [f for f in archivos_candidatos if f.is_file()]
+
+    if not archivos_existentes:
+        return SeccionCursorResponse(items=[], next_cursor=None, has_more=False)
+
+    query = pl.scan_parquet(archivos_existentes).filter(pl.col("id") >= start_id)
+
+    if not is_admin:
+        query = query.filter((pl.col("toxic") == False) & (pl.col("redacted") == False))
+
+    # Pedimos limit + 1 para saber si hay página siguiente sin escanear el resto
+    rows_df = query.limit(limit + 1).collect()
+    raw_dicts = rows_df.to_dicts()
+
+    has_more = len(raw_dicts) > limit
+    page_dicts = raw_dicts[:limit]
+
+    try:
+        items = [ConversationRecord.model_validate(row) for row in page_dicts]
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error de validación al mapear registros a ConversationRecord: {str(e)}",
+        )
+
+    # Extraemos el 'id' directamente del diccionario de Polars por si el modelo usa alias
+    next_cursor = page_dicts[-1]["id"] if (has_more and page_dicts) else None
+
+    return SeccionCursorResponse(
+        items=items,
+        next_cursor=next_cursor,
+        has_more=has_more,
+    )
+
+
+@app.get("/v2/seccion", response_model=SeccionCursorResponse)
+def get_seccion_v2(
+    cursor: Optional[int] = Query(
+        None,
+        description="ID del último registro recibido (exclusivo). Omitir para empezar desde el principio.",
+    ),
+    limit: int = Query(
+        20,
+        ge=1,
+        le=100,
+        description="Número de registros a devolver por página (1 - 100).",
+    ),
+    key: str | None = Security(key_header),
+):
+    if cursor is not None and (cursor < 0 or cursor > TOTAL_IDS):
+        raise HTTPException(
+            status_code=400, detail=f"Cursor fuera de rango (0 - {TOTAL_IDS})"
+        )
+
+    if not parquet_path:
+        raise HTTPException(status_code=500, detail="Ruta de parquet no configurada")
+    if not (DATA_ROOT / parquet_path).exists():
+        raise HTTPException(
+            status_code=500, detail=f"Ruta de parquet {DATA_ROOT / parquet_path} no encontrada"
+        )
+
+    return obtener_seccion_cursor(
+        cursor=cursor,
+        limit=limit,
+        is_admin=check_es_admin(key),
+    )
