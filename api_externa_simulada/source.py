@@ -5,6 +5,7 @@ import secrets
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Security, Query
 from fastapi.security import APIKeyHeader
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from typing import Annotated, Optional
 from api_externa_simulada.schemas import ConversationRecord # schemas.py es donde estan los modelos de pydantic
@@ -15,6 +16,21 @@ import random
 
 app = FastAPI(title="Fuente Wildcaht", version="0.1.0")
 load_dotenv(override=True)
+
+raw_cors_origins = os.getenv("CORS_ORIGINS", "")
+allowed_origins = [
+    origin.strip()
+    for origin in raw_cors_origins.split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "OPTIONS"],
+    allow_headers=["Content-Type", "X-API-Key"],
+)
 
 DATA_ROOT = Path(__file__).parent
 parquet_path = "data/wildchat_parquet_con_ids" # TODO: Cambiar cuando acabe preprocesado
