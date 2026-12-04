@@ -200,9 +200,8 @@ def get_chunk(
 
 # Endpoint v2 para conseguir una seccion con logica de cursor
 
-# Esta variables luego se deberan trasladar a .env
-TOTAL_IDS = 990372
-CHUNK_SIZE = 10000
+TOTAL_IDS = int(os.getenv("TOTAL_IDS", 990372))
+CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 10000))
 
 
 class SeccionCursorResponse(BaseModel):
