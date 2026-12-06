@@ -4,4 +4,7 @@ python-dotenv>=1.0.0
 uvicorn>=0.22.0
 httpx>=0.24.0
 polars==2.0.0
+sentence-transformers>=3.0.0
+scikit-learn>=1.2.0
+matplotlib>=3.7.0
 tzdata>=2024.1
