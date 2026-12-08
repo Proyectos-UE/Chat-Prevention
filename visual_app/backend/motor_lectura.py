@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 import os
-import re
 import threading
-from collections import defaultdict
 from typing import Any
 
 import httpx
-
-
-_TOKEN_PATTERN = re.compile(r"\w+", flags=re.UNICODE)
+import polars as pl
 
 
 class ExternalAPIError(RuntimeError):
@@ -38,39 +34,72 @@ class MotorLectura:
         self._client = httpx.Client(timeout=timeout)
         # El cursor y los índices se comparten entre peticiones concurrentes.
         self._lock = threading.RLock()
+        self._frames: dict[tuple[Any, ...], pl.DataFrame] = {}
+        self._started: dict[tuple[Any, ...], bool] = {}
+        self._exhausted: dict[tuple[Any, ...], bool] = {}
+        self._next_cursor: dict[tuple[Any, ...], int | None] = {}
         self._records: dict[int, dict[str, Any]] = {}
-        self._record_ids: list[int] = []
-        self._text_by_id: dict[int, str] = {}
-        self._tokens_to_ids: dict[str, set[int]] = defaultdict(set)
-        self._field_index: dict[str, dict[str, set[int]]] = {
-            field: defaultdict(set)
-            for field in ("model", "language", "country", "toxic", "redacted")
-        }
-        self._started = False
-        self._exhausted = False
-        self._next_cursor: int | None = None
 
     @property
     def loaded_count(self) -> int:
         with self._lock:
-            return len(self._record_ids)
+            return sum(frame.height for frame in self._frames.values())
 
     @property
     def is_fully_loaded(self) -> bool:
         with self._lock:
-            return self._exhausted
+            empty_key = (None, None, None, None, None, None)
+            return bool(self._exhausted.get(empty_key, False))
 
     def close(self) -> None:
         self._client.close()
 
-    def _fetch_next_page(self) -> None:
-        if self._exhausted:
+    @staticmethod
+    def _filter_key(
+        q: str | None,
+        model: str | None,
+        language: str | None,
+        country: str | None,
+        toxic: bool | None,
+        redacted: bool | None,
+    ) -> tuple[Any, ...]:
+        return (
+            (q or "").strip().casefold(),
+            (model or "").strip().casefold() or None,
+            (language or "").strip().casefold() or None,
+            (country or "").strip().casefold() or None,
+            toxic,
+            redacted,
+        )
+
+    def _fetch_next_page(
+        self,
+        key: tuple[Any, ...],
+        *,
+        q: str | None,
+        model: str | None,
+        language: str | None,
+        country: str | None,
+        toxic: bool | None,
+        redacted: bool | None,
+    ) -> None:
+        if self._exhausted.get(key, False):
             return
 
-        params: dict[str, int] = {"limit": self.page_size}
-        if self._started:
-            # El cursor externo es exclusivo: la página siguiente empieza después de él.
-            params["cursor"] = self._next_cursor or 0
+        params: dict[str, Any] = {"limit": self.page_size}
+        if self._started.get(key, False):
+            params["cursor"] = self._next_cursor.get(key) or 0
+        for name, value in (
+            ("q", q),
+            ("model", model),
+            ("language", language),
+            ("country", country),
+            ("toxic", toxic),
+            ("redacted", redacted),
+        ):
+            if value is not None:
+                params[name] = value
+
         headers = {"X-API-Key": self.api_key} if self.api_key else {}
         try:
             response = self._client.get(
@@ -79,9 +108,7 @@ class MotorLectura:
             response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalAPIError(
-                f"No se pudo consultar la API externa: {exc}"
-            ) from exc
+            raise ExternalAPIError(f"No se pudo consultar la API externa: {exc}") from exc
 
         if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
             raise ExternalAPIError("La API externa devolvió una página inválida.")
@@ -92,72 +119,74 @@ class MotorLectura:
         if not isinstance(has_more, bool):
             raise ExternalAPIError("La API externa no indicó si hay más registros.")
 
+        valid_items: list[dict[str, Any]] = []
         for item in items:
             if not isinstance(item, dict) or not isinstance(item.get("id"), int):
                 raise ExternalAPIError("La API externa devolvió un registro inválido.")
-            record_id = item["id"]
-            if record_id not in self._records:
-                self._records[record_id] = item
-                self._record_ids.append(record_id)
-                self._index_record(record_id, item)
+            valid_items.append(item)
+            self._records[item["id"]] = item
 
-        self._started = True
-        self._next_cursor = next_cursor
-        self._exhausted = not has_more
+        page = pl.DataFrame(valid_items) if valid_items else pl.DataFrame({"id": []})
+        existing = self._frames.get(key)
+        if existing is not None:
+            page = pl.concat([existing, page], how="diagonal_relaxed")
+        self._frames[key] = page
+
+        self._started[key] = True
+        self._next_cursor[key] = next_cursor
+        self._exhausted[key] = not has_more
         if has_more and (not items or next_cursor is None):
             raise ExternalAPIError(
                 "La API externa indicó más registros sin proporcionar un cursor."
             )
 
-    def _index_record(self, record_id: int, record: dict[str, Any]) -> None:
-        text_parts = []
-        for turn in record.get("conversation") or []:
-            if isinstance(turn, dict) and isinstance(turn.get("content"), str):
-                text_parts.append(turn["content"])
-        searchable_text = "\n".join(text_parts).casefold()
-        self._text_by_id[record_id] = searchable_text
-        # El índice de palabras reduce candidatos; la búsqueda final valida la frase exacta.
-        for token in _TOKEN_PATTERN.findall(searchable_text):
-            self._tokens_to_ids[token].add(record_id)
-
-        for field in ("model", "language", "country"):
-            value = record.get(field)
-            if value is not None:
-                self._field_index[field][str(value).casefold()].add(record_id)
-        for field in ("toxic", "redacted"):
-            value = record.get(field)
-            if value is not None:
-                self._field_index[field][str(bool(value)).casefold()].add(record_id)
-
     @staticmethod
-    def _matches_value(
-        record: dict[str, Any], field: str, expected: str | bool | None
-    ) -> bool:
-        if expected is None:
-            return True
-        value = record.get(field)
-        if isinstance(expected, bool):
-            return bool(value) is expected
-        return value is not None and str(value).casefold() == expected.casefold()
-
-    def _candidate_ids(
-        self,
+    def _apply_local_filters(
+        frame: pl.DataFrame,
+        *,
         q: str | None,
-        filters: dict[str, str | bool | None],
-    ) -> set[int] | None:
-        indexed_sets: list[set[int]] = []
-        for field, value in filters.items():
-            if value is not None:
-                key = str(bool(value)).casefold() if isinstance(value, bool) else value.casefold()
-                indexed_sets.append(self._field_index[field].get(key, set()))
+        model: str | None,
+        language: str | None,
+        country: str | None,
+        toxic: bool | None,
+        redacted: bool | None,
+    ) -> pl.DataFrame:
+        filtered = frame
+        if model and "model" in filtered.columns:
+            filtered = filtered.filter(
+                pl.col("model").is_not_null()
+                & (pl.col("model").cast(pl.String).str.to_lowercase() == model.strip().lower())
+            )
+        if language and "language" in filtered.columns:
+            filtered = filtered.filter(
+                pl.col("language").is_not_null()
+                & (pl.col("language").cast(pl.String).str.to_lowercase() == language.strip().lower())
+            )
+        if country and "country" in filtered.columns:
+            filtered = filtered.filter(
+                pl.col("country").is_not_null()
+                & (pl.col("country").cast(pl.String).str.to_lowercase() == country.strip().lower())
+            )
+        if toxic is not None and "toxic" in filtered.columns:
+            filtered = filtered.filter(pl.col("toxic").fill_null(False) == toxic)
+        if redacted is not None and "redacted" in filtered.columns:
+            filtered = filtered.filter(pl.col("redacted").fill_null(False) == redacted)
 
-        query_tokens = _TOKEN_PATTERN.findall((q or "").casefold())
-        if query_tokens:
-            indexed_sets.extend(self._tokens_to_ids.get(token, set()) for token in query_tokens)
-
-        if not indexed_sets:
-            return None
-        return set.intersection(*(set(ids) for ids in indexed_sets))
+        normalized_query = (q or "").strip()
+        if normalized_query and "conversation" in filtered.columns:
+            search_text = (
+                pl.col("conversation")
+                .list.eval(pl.element().struct.field("content"))
+                .list.join(" ")
+                .fill_null("")
+                .str.to_lowercase()
+            )
+            filtered = (
+                filtered.with_columns(search_text.alias("_search_text"))
+                .filter(pl.col("_search_text").str.contains(normalized_query.lower(), literal=True))
+                .drop("_search_text")
+            )
+        return filtered
 
     def get_page(
         self,
@@ -171,75 +200,119 @@ class MotorLectura:
         offset: int = 0,
         limit: int = 20,
     ) -> dict[str, Any]:
-        """Devuelve una página de coincidencias, cargando más datos si hace falta."""
-        filters: dict[str, str | bool | None] = {
-            "model": model,
-            "language": language,
-            "country": country,
-            "toxic": toxic,
-            "redacted": redacted,
-        }
-        normalized_query = (q or "").strip().casefold()
+        """Devuelve una página consultando primero la API externa y luego Polars."""
+        key = self._filter_key(q, model, language, country, toxic, redacted)
+        required = offset + limit + 1
+
         with self._lock:
-            matching_ids: list[int] = []
-            scan_position = 0
-            # Una coincidencia extra permite saber si existe una página siguiente.
-            required = offset + limit + 1
-
             while True:
-                candidate_ids = self._candidate_ids(normalized_query, filters)
-                while scan_position < len(self._record_ids):
-                    record_id = self._record_ids[scan_position]
-                    scan_position += 1
-                    if candidate_ids is not None and record_id not in candidate_ids:
-                        continue
-                    record = self._records[record_id]
-                    if not all(
-                        self._matches_value(record, field, value)
-                        for field, value in filters.items()
-                    ):
-                        continue
-                    if normalized_query and normalized_query not in self._text_by_id[record_id]:
-                        continue
-                    matching_ids.append(record_id)
-                    if len(matching_ids) >= required:
-                        break
+                frame = self._frames.get(key)
+                if frame is None:
+                    frame = pl.DataFrame({"id": []})
+                frame = self._apply_local_filters(
+                    frame,
+                    q=q,
+                    model=model,
+                    language=language,
+                    country=country,
+                    toxic=toxic,
+                    redacted=redacted,
+                )
+                self._frames[key] = frame
 
-                if len(matching_ids) >= required or self._exhausted:
+                if frame.height >= required or self._exhausted.get(key, False):
                     break
-                self._fetch_next_page()
+                self._fetch_next_page(
+                    key,
+                    q=q,
+                    model=model,
+                    language=language,
+                    country=country,
+                    toxic=toxic,
+                    redacted=redacted,
+                )
 
-            page_ids = matching_ids[offset : offset + limit]
-            has_more = len(matching_ids) > offset + limit or not self._exhausted
+            frame = self._frames[key]
+            page_frame = frame.slice(offset, limit)
+            page_items = page_frame.to_dicts()
+            has_more = frame.height > offset + limit or not self._exhausted.get(key, False)
+            complete = self._exhausted.get(key, False)
+
+            for item in page_items:
+                if isinstance(item.get("id"), int):
+                    self._records[item["id"]] = item
+
             return {
-                "items": [self._records[record_id] for record_id in page_ids],
+                "items": page_items,
                 "offset": offset,
                 "limit": limit,
                 "has_more": has_more,
-                "total": len(matching_ids) if self._exhausted else None,
-                "loaded": len(self._record_ids),
-                "complete": self._exhausted,
+                "total": frame.height if complete else None,
+                "loaded": frame.height,
+                "complete": complete,
             }
 
     def get_filter_options(self) -> dict[str, Any]:
-        """Obtiene opciones de filtros entre los registros cargados hasta ahora."""
+        """Obtiene opciones distintas usando Polars sobre los registros cargados."""
+        key = self._filter_key(None, None, None, None, None, None)
         with self._lock:
-            if not self._started:
-                self._fetch_next_page()
-            options: dict[str, Any] = {
-                field: sorted(values.keys())
-                for field, values in self._field_index.items()
-                if field in ("model", "language", "country")
-            }
+            if key not in self._started:
+                self._fetch_next_page(
+                    key,
+                    q=None,
+                    model=None,
+                    language=None,
+                    country=None,
+                    toxic=None,
+                    redacted=None,
+                )
+            frame = self._frames.get(key, pl.DataFrame({"id": []}))
+            options: dict[str, Any] = {}
+            for field in ("model", "language", "country"):
+                if field in frame.columns:
+                    options[field] = sorted(
+                        str(value)
+                        for value in frame.get_column(field).drop_nulls().unique().to_list()
+                    )
+                else:
+                    options[field] = []
             options["toxic"] = [False, True]
             options["redacted"] = [False, True]
-            options["loaded"] = len(self._record_ids)
-            options["complete"] = self._exhausted
+            options["loaded"] = frame.height
+            options["complete"] = self._exhausted.get(key, False)
             return options
 
     def get_record(self, record_id: int) -> dict[str, Any] | None:
-        """Busca un ID paginando hasta encontrarlo o agotar el origen."""
+        """Busca un registro en caché Polars o carga páginas hasta encontrarlo."""
+        key = self._filter_key(None, None, None, None, None, None)
         with self._lock:
-            while record_id not in self._records and not self._exhausted:
-                self._fetch_next_page()
-            return self._records.get(record_id)
+            cached = self._records.get(record_id)
+            if cached is not None:
+                return cached
+
+            while not self._exhausted.get(key, False):
+                frame = self._frames.get(key)
+                if frame is not None and "id" in frame.columns:
+                    matches = frame.filter(pl.col("id") == record_id)
+                    if not matches.is_empty():
+                        record = matches.row(0, named=True)
+                        self._records[record_id] = record
+                        return record
+                self._fetch_next_page(
+                    key,
+                    q=None,
+                    model=None,
+                    language=None,
+                    country=None,
+                    toxic=None,
+                    redacted=None,
+                )
+
+            frame = self._frames.get(key)
+            if frame is not None and "id" in frame.columns:
+                matches = frame.filter(pl.col("id") == record_id)
+                if not matches.is_empty():
+                    record = matches.row(0, named=True)
+                    self._records[record_id] = record
+                    return record
+            return None

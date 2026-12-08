@@ -1,7 +1,13 @@
 """Agrupa embeddings y prepara una visualización 2D para la aplicación."""
 
-import matplotlib.pyplot as plt
+import matplotlib
+
+# Los servidores web no tienen bucle de Tkinter. Usar Agg evita crear ventanas
+# o recursos gráficos asociados al hilo principal de Tk.
+matplotlib.use("Agg", force=True)
+
 import numpy as np
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from numpy.typing import ArrayLike
 from sklearn.cluster import KMeans
@@ -39,7 +45,9 @@ def visualize_clusters(
     )
     points = PCA(n_components=2).fit_transform(normalized)
 
-    figure, axes = plt.subplots(figsize=(8, 6))
+    figure = Figure(figsize=(8, 6))
+    canvas = FigureCanvasAgg(figure)
+    axes = figure.add_subplot(111)
     scatter = axes.scatter(
         points[:, 0],
         points[:, 1],
@@ -51,6 +59,6 @@ def visualize_clusters(
     axes.set_xlabel("Componente principal 1")
     axes.set_ylabel("Componente principal 2")
     axes.legend(*scatter.legend_elements(), title="Grupo")
-    figure.tight_layout()
+    canvas.draw()
 
     return figure, labels

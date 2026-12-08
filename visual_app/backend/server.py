@@ -145,7 +145,7 @@ def get_chats(
 
 @app.get("/api/chats/{record_id}")
 def get_chat(
-    record_id: Annotated[int, PathParam(ge=1, le=990372)]
+    record_id: Annotated[int, PathParam(ge=1)]
 ) -> dict[str, Any]:
     try:
         record = motor.get_record(record_id)
