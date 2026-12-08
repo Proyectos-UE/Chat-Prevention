@@ -152,17 +152,17 @@ class MotorLectura:
         redacted: bool | None,
     ) -> pl.DataFrame:
         filtered = frame
-        if model:
+        if model and "model" in filtered.columns:
             filtered = filtered.filter(
                 pl.col("model").is_not_null()
                 & (pl.col("model").cast(pl.String).str.to_lowercase() == model.strip().lower())
             )
-        if language:
+        if language and "language" in filtered.columns:
             filtered = filtered.filter(
                 pl.col("language").is_not_null()
                 & (pl.col("language").cast(pl.String).str.to_lowercase() == language.strip().lower())
             )
-        if country:
+        if country and "country" in filtered.columns:
             filtered = filtered.filter(
                 pl.col("country").is_not_null()
                 & (pl.col("country").cast(pl.String).str.to_lowercase() == country.strip().lower())
