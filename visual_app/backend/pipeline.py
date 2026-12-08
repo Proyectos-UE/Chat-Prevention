@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import threading
-from collections import Counter
+from collections import Counter, OrderedDict
+from copy import deepcopy
+from hashlib import sha256
 from typing import Any
 
 
@@ -12,6 +15,9 @@ class Pipeline:
 
     def __init__(self) -> None:
         self._embedding_cache: dict[int, tuple[str, list[float]]] = {}
+        self._cluster_cache: OrderedDict[tuple[Any, ...], dict[str, Any]] = OrderedDict()
+        configured_cache = int(os.getenv("CLUSTER_CACHE_SIZE", "32"))
+        self._cluster_cache_size = max(configured_cache, 1)
         self._lock = threading.RLock()
 
     @staticmethod
@@ -73,28 +79,40 @@ class Pipeline:
                 "El número de clusters no puede superar el tamaño de la muestra."
             )
 
-        from procesado.clustering import visualize_clusters
-        import numpy as np
+        key = self._cluster_cache_key(records, n_clusters)
+        with self._lock:
+            cached = self._cluster_cache.get(key)
+            if cached is not None:
+                self._cluster_cache.move_to_end(key)
+                return deepcopy(cached)
 
-        embeddings = [self._embedding(record) for record in records]
-        figure, labels = visualize_clusters(embeddings, n_clusters=n_clusters)
-        try:
-            # Extrae las coordenadas del scatter para devolverlas como JSON.
-            points = figure.axes[0].collections[0].get_offsets()
-            return {
-                "sample_count": len(records),
-                "points": [
-                    {
-                        "id": record["id"],
-                        "x": float(point[0]),
-                        "y": float(point[1]),
-                        "cluster": int(label),
-                    }
-                    for record, point, label in zip(records, np.asarray(points), labels)
-                ],
-            }
-        finally:
-            figure.clear()
+            from procesado.clustering import visualize_clusters
+            import numpy as np
+
+            embeddings = [self._embedding(record) for record in records]
+            figure, labels = visualize_clusters(embeddings, n_clusters=n_clusters)
+            try:
+                # Extrae las coordenadas del scatter para devolverlas como JSON.
+                points = figure.axes[0].collections[0].get_offsets()
+                result = {
+                    "sample_count": len(records),
+                    "points": [
+                        {
+                            "id": record["id"],
+                            "x": float(point[0]),
+                            "y": float(point[1]),
+                            "cluster": int(label),
+                        }
+                        for record, point, label in zip(records, np.asarray(points), labels)
+                    ],
+                }
+            finally:
+                figure.clear()
+
+            self._cluster_cache[key] = deepcopy(result)
+            while len(self._cluster_cache) > self._cluster_cache_size:
+                self._cluster_cache.popitem(last=False)
+            return result
 
     def _embedding(self, record: dict[str, Any]) -> list[float]:
         from procesado.embed import embed_section
@@ -109,3 +127,14 @@ class Pipeline:
             vector = embed_section(text)
             self._embedding_cache[record_id] = (text, vector)
             return vector
+
+    def _cluster_cache_key(
+        self, records: list[dict[str, Any]], n_clusters: int
+    ) -> tuple[Any, ...]:
+        return tuple(
+            (
+                record["id"],
+                sha256(self._record_text(record).encode("utf-8")).hexdigest(),
+            )
+            for record in records
+        ) + (n_clusters,)
