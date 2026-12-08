@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat Prevention — Visualización</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" data-preserve-query>
+          <span class="brand-badge">CP</span>
+          <div>
+            <h1 class="brand-title">Chat Prevention</h1>
+            <p class="brand-subtitle">Exploración de conversaciones, métricas y clusters</p>
+          </div>
+        </a>
+        <nav class="nav-tabs" aria-label="Vistas principales">
+          <a class="nav-link active" href="index.html" data-preserve-query>Inicio</a>
+          <a class="nav-link" href="chats.html" data-preserve-query>Chats</a>
+          <a class="nav-link" href="metricas.html" data-preserve-query>Métricas</a>
+          <a class="nav-link" href="clusters.html" data-preserve-query>Clusters</a>
+        </nav>
+      </header>
+
+      <main class="panel hero-panel">
+        <h2 class="hero-title">Panel de Visualización</h2>
+        <p class="hero-lead">
+          Busca una palabra o frase y navega entre las tres vistas manteniendo los mismos filtros activos en la URL.
+        </p>
+
+        <form id="landing-search" class="quick-search" action="chats.html" method="get">
+          <input
+            id="landing-q"
+            type="search"
+            name="q"
+            maxlength="200"
+            placeholder="Buscar en conversaciones (ej. python, sql, error...)"
+            aria-label="Buscar en conversaciones"
+          />
+          <button type="submit" class="btn btn-primary">Abrir en Visor de Chats</button>
+        </form>
+
+        <section class="menu-grid" aria-label="Accesos a vistas">
+          <a class="menu-card" href="chats.html" data-preserve-query>
+            <span class="menu-card-tag">Vista 1</span>
+            <h2>Visor rápido de chats</h2>
+            <p>
+              Filtra por texto, modelo, idioma, país o moderación y recorre conversación a conversación con los botones o las teclas ← y →.
+            </p>
+          </a>
+
+          <a class="menu-card" href="metricas.html" data-preserve-query>
+            <span class="menu-card-tag">Vista 2</span>
+            <h2>Métricas por query</h2>
+            <p>
+              Analiza distribución de modelos, idiomas, países, promedio de turnos y ratios de toxicidad o redacción sobre la muestra filtrada.
+            </p>
+          </a>
+
+          <a class="menu-card" href="clusters.html" data-preserve-query>
+            <span class="menu-card-tag">Vista 3</span>
+            <h2>Mapa 2D de clusters</h2>
+            <p>
+              Re-clusteriza embeddings con K-Means y PCA en 2D, ajusta el número de grupos e inspecciona cualquier punto del mapa.
+            </p>
+          </a>
+        </section>
+      </main>
+    </div>
+
+    <script src="js/query_url.js"></script>
+    <script>
+      (function () {
+        const state = window.QueryUrl.readStateFromUrl();
+        const input = document.getElementById("landing-q");
+        if (input && state.q) {
+          input.value = state.q;
+        }
+        window.QueryUrl.syncNavLinks(state);
+      })();
+    </script>
+  </body>
+</html>
