@@ -1,3 +1,6 @@
+from bisect import bisect_right
+import csv
+from dataclasses import dataclass
 import os
 import json
 from pathlib import Path
@@ -32,12 +35,12 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-API-Key"],
 )
 
-DATA_ROOT = Path(__file__).parent
+DATA_ROOT = Path(__file__).resolve().parents[1]
 parquet_path = "data/wildchat_parquet_con_ids" # TODO: Cambiar cuando acabe preprocesado
 
 
 # Verificacion de archivos
-es_valido, mensaje, ErrorClass = check_acceso_chunks(parquet_path)
+es_valido, mensaje, ErrorClass = check_acceso_chunks(str(DATA_ROOT / parquet_path))
 if not es_valido:
     # Lanza exactamente la excepción correspondiente (PermissionError, FileNotFoundError, etc.)
     raise ErrorClass(mensaje)
@@ -67,13 +70,78 @@ def check_es_admin(key: str | None = Security(key_header)) -> bool:
         return False
     return secrets.compare_digest(key.encode(), ADMIN_API_KEY.encode())
         
-def obtener_chunk_directo(id_buscado: int, total_ids: int = 990372) -> tuple[str,bool]:
+CHUNK_SIZE = 10000
+
+
+@dataclass(frozen=True)
+class ShardInfo:
+    id_inicio: int
+    id_fin: int
+    filename: str
+
+
+def _cargar_manifiesto_shards(base_dir: Path) -> list[ShardInfo]:
+    manifest_csv = base_dir / "registro_rangos_ids.csv"
+    if manifest_csv.is_file():
+        shards: list[ShardInfo] = []
+        with manifest_csv.open("r", encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                filename = (row.get("archivo_destino") or "").strip()
+                if not filename or not (base_dir / filename).is_file():
+                    continue
+                shards.append(
+                    ShardInfo(
+                        id_inicio=int(row["id_inicio"]),
+                        id_fin=int(row["id_fin"]),
+                        filename=filename,
+                    )
+                )
+        shards.sort(key=lambda shard: shard.id_inicio)
+        if shards:
+            return shards
+
+    legacy_files = sorted(base_dir.glob("procesado_train_chunk_*.parquet"))
+    if legacy_files:
+        shards = []
+        for path in legacy_files:
+            stem_num = path.stem.rsplit("_", 1)[-1]
+            if not stem_num.isdigit():
+                continue
+            num_chunk = int(stem_num)
+            shards.append(
+                ShardInfo(
+                    id_inicio=(num_chunk - 1) * CHUNK_SIZE + 1,
+                    id_fin=num_chunk * CHUNK_SIZE,
+                    filename=path.name,
+                )
+            )
+        shards.sort(key=lambda shard: shard.id_inicio)
+        if shards:
+            return shards
+
+    return []
+
+
+SHARD_MANIFEST = _cargar_manifiesto_shards(DATA_ROOT / parquet_path)
+SHARD_STARTS = [shard.id_inicio for shard in SHARD_MANIFEST]
+TOTAL_IDS = SHARD_MANIFEST[-1].id_fin if SHARD_MANIFEST else 990372
+
+
+def obtener_chunk_directo(id_buscado: int, total_ids: int = TOTAL_IDS) -> tuple[str, bool]:
     if id_buscado < 1 or id_buscado > total_ids:
         return f"ID {id_buscado} fuera de rango (1 - {total_ids})", False
 
-    # Cada chunk tiene 10,000 filas
-    num_chunk = ((id_buscado - 1) // 10000) + 1
-    return f"procesado_train_chunk_{num_chunk:03d}.parquet", True # TODO: modificar en caso de cambio de nombre
+    if SHARD_MANIFEST:
+        pos = bisect_right(SHARD_STARTS, id_buscado) - 1
+        if pos >= 0:
+            shard = SHARD_MANIFEST[pos]
+            if shard.id_inicio <= id_buscado <= shard.id_fin:
+                return shard.filename, True
+        return f"Archivo no encontrado para ID {id_buscado}", False
+
+    # Fallback clásico si no hubo manifiesto al arrancar
+    num_chunk = ((id_buscado - 1) // CHUNK_SIZE) + 1
+    return f"procesado_train_chunk_{num_chunk:03d}.parquet", True
     
         
 def obtener_registro_por_id(id: int, is_admin: bool) -> ConversationRecord:
@@ -110,7 +178,7 @@ def obtener_registro_por_id(id: int, is_admin: bool) -> ConversationRecord:
 
 def obtener_fila_general(is_admin: bool) -> ConversationRecord:
     while True:
-        candidate_id = random.randint(1, 990372)
+        candidate_id = random.randint(1, TOTAL_IDS)
         record = obtener_registro_por_id(candidate_id, True)
         if record.verificacion_basica or is_admin:
             return record
@@ -143,8 +211,8 @@ def get_fila(
 ):
     # Si se solicita un ID específico, se exige autenticación de administrador
     if id is not None:
-        if id < 1 or id > 990372:
-            raise HTTPException(status_code=400, detail="ID fuera de rango (1 - 990372)")
+        if id < 1 or id > TOTAL_IDS:
+            raise HTTPException(status_code=400, detail=f"ID fuera de rango (1 - {TOTAL_IDS})")
         require_key(key)
         return obtener_registro_por_id(id, check_es_admin(key))
 
@@ -164,8 +232,8 @@ def get_seccion(
 ):  
     if offset is not None and offset < 0:
         raise HTTPException(status_code=400, detail="Offset no puede ser negativo")
-    if offset is not None and offset > 990372:
-        raise HTTPException(status_code=400, detail="Offset fuera de rango (0 - 990372)")
+    if offset is not None and offset > TOTAL_IDS:
+        raise HTTPException(status_code=400, detail=f"Offset fuera de rango (0 - {TOTAL_IDS})")
     if offset is None:
         offset = 0  # Valor por defecto si no se proporciona offset
     if not parquet_path:
@@ -191,7 +259,10 @@ def get_chunk(
     if not (DATA_ROOT / parquet_path).exists():
         raise HTTPException(status_code=500, detail=f"Ruta de parquet {DATA_ROOT / parquet_path} no encontrada")
 
-    parquet_file = DATA_ROOT / parquet_path / f"procesado_train_chunk_{chunk_id:03d}.parquet"
+    base_dir = DATA_ROOT / parquet_path
+    parquet_file = base_dir / f"procesado_train_chunk_{chunk_id:03d}.parquet"
+    if not parquet_file.exists() and SHARD_MANIFEST and 1 <= chunk_id <= len(SHARD_MANIFEST):
+        parquet_file = base_dir / SHARD_MANIFEST[chunk_id - 1].filename
 
     if not parquet_file.exists():
         raise HTTPException(status_code=404, detail=f"Chunk {chunk_id} no encontrado")
@@ -216,10 +287,6 @@ def get_chunk(
 
 # Endpoint v2 para conseguir una seccion con logica de cursor
 
-# Esta variables luego se deberan trasladar a .env
-TOTAL_IDS = 990372
-CHUNK_SIZE = 10000
-
 
 class SeccionCursorResponse(BaseModel):
     items: list[ConversationRecord]
@@ -242,31 +309,31 @@ def obtener_seccion_cursor(
     start_id = 1 if cursor is None else cursor + 1
 
     # Si el cursor ya alcanzó o superó el último ID, devolvemos página vacía válida
-    if start_id > total_ids:
+    if start_id > total_ids or not SHARD_MANIFEST:
         return SeccionCursorResponse(items=[], next_cursor=None, has_more=False)
 
-    start_chunk = ((start_id - 1) // CHUNK_SIZE) + 1
-    end_chunk = ((total_ids - 1) // CHUNK_SIZE) + 1
-
-    # Construimos la lista ordenada solo desde el chunk donde empieza el cursor
     base_dir = DATA_ROOT / parquet_path
-    archivos_candidatos = [
-        base_dir / f"procesado_train_chunk_{c:03d}.parquet"
-        for c in range(start_chunk, end_chunk + 1)
-    ]
-    archivos_existentes = [f for f in archivos_candidatos if f.is_file()]
+    start_pos = max(bisect_right(SHARD_STARTS, start_id) - 1, 0)
+    raw_dicts: list[dict] = []
 
-    if not archivos_existentes:
-        return SeccionCursorResponse(items=[], next_cursor=None, has_more=False)
+    for shard in SHARD_MANIFEST[start_pos:]:
+        if shard.id_fin < start_id:
+            continue
+        shard_file = base_dir / shard.filename
+        if not shard_file.is_file():
+            continue
 
-    query = pl.scan_parquet(archivos_existentes).filter(pl.col("id") >= start_id)
+        remaining = (limit + 1) - len(raw_dicts)
+        query = pl.scan_parquet(shard_file).filter(pl.col("id") >= start_id)
+        if not is_admin:
+            query = query.filter((pl.col("toxic") == False) & (pl.col("redacted") == False))
 
-    if not is_admin:
-        query = query.filter((pl.col("toxic") == False) & (pl.col("redacted") == False))
-
-    # Pedimos limit + 1 para saber si hay página siguiente sin escanear el resto
-    rows_df = query.limit(limit + 1).collect()
-    raw_dicts = rows_df.to_dicts()
+        # Pedimos limit + 1 en total para saber si hay página siguiente leyendo lo mínimo necesario.
+        rows_df = query.limit(remaining).collect()
+        if not rows_df.is_empty():
+            raw_dicts.extend(rows_df.to_dicts())
+        if len(raw_dicts) > limit:
+            break
 
     has_more = len(raw_dicts) > limit
     page_dicts = raw_dicts[:limit]
