@@ -368,10 +368,68 @@ class SeccionCursorResponse(BaseModel):
     )
 
 
+def aplicar_filtros_polars(
+    frame: pl.DataFrame,
+    *,
+    q: str | None,
+    model: str | None,
+    language: str | None,
+    country: str | None,
+    toxic: bool | None,
+    redacted: bool | None,
+) -> pl.DataFrame:
+    """Filtra un bloque de registros antes de convertirlo a JSON."""
+    filtered = frame
+
+    if model:
+        filtered = filtered.filter(
+            pl.col("model").is_not_null()
+            & (pl.col("model").cast(pl.String).str.to_lowercase() == model.strip().lower())
+        )
+    if language:
+        filtered = filtered.filter(
+            pl.col("language").is_not_null()
+            & (pl.col("language").cast(pl.String).str.to_lowercase() == language.strip().lower())
+        )
+    if country:
+        filtered = filtered.filter(
+            pl.col("country").is_not_null()
+            & (pl.col("country").cast(pl.String).str.to_lowercase() == country.strip().lower())
+        )
+    if toxic is not None:
+        filtered = filtered.filter(pl.col("toxic").fill_null(False) == toxic)
+    if redacted is not None:
+        filtered = filtered.filter(pl.col("redacted").fill_null(False) == redacted)
+
+    normalized_query = (q or "").strip()
+    if normalized_query and "conversation" in filtered.columns:
+        search_text = (
+            pl.col("conversation")
+            .list.eval(pl.element().struct.field("content"))
+            .list.join(" ")
+            .fill_null("")
+            .str.to_lowercase()
+        )
+        filtered = (
+            filtered.with_columns(search_text.alias("_search_text"))
+            .filter(pl.col("_search_text").str.contains(normalized_query.lower(), literal=True))
+            .drop("_search_text")
+        )
+
+    return filtered
+
+
 def obtener_seccion_cursor(
     cursor: int | None,
     limit: int,
     is_admin: bool,
+    *,
+    q: str | None = None,
+    model: str | None = None,
+    language: str | None = None,
+    country: str | None = None,
+    toxic: bool | None = None,
+    redacted: bool | None = None,
     total_ids: int = TOTAL_IDS,
 ) -> SeccionCursorResponse:
     start_id = 1 if cursor is None else cursor + 1
@@ -399,8 +457,18 @@ def obtener_seccion_cursor(
             )
             if not is_admin:
                 df_block = df_block.filter(
-                    (pl.col("toxic") == False) & (pl.col("redacted") == False)
+                    (pl.col("toxic").fill_null(False) == False)
+                    & (pl.col("redacted").fill_null(False) == False)
                 )
+            df_block = aplicar_filtros_polars(
+                df_block,
+                q=q,
+                model=model,
+                language=language,
+                country=country,
+                toxic=toxic,
+                redacted=redacted,
+            )
 
             # Pedimos limit + 1 en total para saber si hay página siguiente sin leer bloques extra.
             rows_df = df_block.head(remaining)
@@ -448,6 +516,12 @@ def get_seccion_v2(
         le=100,
         description="Número de registros a devolver por página (1 - 100).",
     ),
+    q: Optional[str] = Query(None, max_length=200),
+    model: Optional[str] = Query(None, max_length=200),
+    language: Optional[str] = Query(None, max_length=200),
+    country: Optional[str] = Query(None, max_length=200),
+    toxic: Optional[bool] = Query(None),
+    redacted: Optional[bool] = Query(None),
     key: str | None = Security(key_header),
 ):
     if cursor is not None and (cursor < 0 or cursor > TOTAL_IDS):
@@ -466,4 +540,10 @@ def get_seccion_v2(
         cursor=cursor,
         limit=limit,
         is_admin=check_es_admin(key),
+        q=q,
+        model=model,
+        language=language,
+        country=country,
+        toxic=toxic,
+        redacted=redacted,
     )

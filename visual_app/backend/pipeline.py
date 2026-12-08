@@ -22,20 +22,6 @@ class Pipeline:
             if isinstance(turn, dict) and turn.get("content")
         )
 
-    def _embedding(self, record: dict[str, Any]) -> list[float]:
-        from procesado.embed import embed_section
-
-        record_id = record["id"]
-        text = self._record_text(record)
-        with self._lock:
-            cached = self._embedding_cache.get(record_id)
-            if cached is not None and cached[0] == text:
-                return cached[1]
-            # Reutiliza el vector mientras el texto del registro no haya cambiado.
-            vector = embed_section(text)
-            self._embedding_cache[record_id] = (text, vector)
-            return vector
-
     def metrics(self, records: list[dict[str, Any]], complete: bool) -> dict[str, Any]:
         model_counts = Counter(
             str(record["model"])
@@ -109,3 +95,17 @@ class Pipeline:
             }
         finally:
             figure.clear()
+
+    def _embedding(self, record: dict[str, Any]) -> list[float]:
+        from procesado.embed import embed_section
+
+        record_id = record["id"]
+        text = self._record_text(record)
+        with self._lock:
+            cached = self._embedding_cache.get(record_id)
+            if cached is not None and cached[0] == text:
+                return cached[1]
+            # Reutiliza el vector mientras el texto del registro no haya cambiado.
+            vector = embed_section(text)
+            self._embedding_cache[record_id] = (text, vector)
+            return vector
