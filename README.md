@@ -1,284 +1,379 @@
-# CP — Chat Prevention API
+# Chat Prevention
 
-API REST desarrollada con **FastAPI** para consultar registros de conversaciones almacenados en archivos Parquet.
+Chat Prevention permite consultar, analizar y visualizar conversaciones almacenadas en archivos Parquet. El proyecto contiene:
 
-La API permite consultar registros individuales, obtener secciones de datos y recuperar chunks completos. Determinadas operaciones requieren autenticación mediante API Key.
+- una API REST que sirve los datos;
+- un backend de visualización que consume esa API;
+- una interfaz web estática;
+- herramientas de embeddings y clustering.
 
-## Tecnologías utilizadas
+## 1. Requisitos previos
 
-- **Python:** lenguaje de programación.
-- **FastAPI:** desarrollo de la API REST.
-- **Uvicorn:** servidor para ejecutar la API.
-- **Polars:** lectura y procesamiento de archivos Parquet.
-- **Pydantic:** validación de los datos y de las respuestas.
-- **python-dotenv:** gestión de variables de entorno.
-- **Requests:** realización de peticiones HTTP desde Python.
-- **Pytest:** ejecución de pruebas automatizadas, si está incluido en el proyecto.
+Instala antes de comenzar:
 
-## Estructura del proyecto
+- Python 3.10 o posterior;
+- Git;
+- el archivo `.env` facilitado directamente para el proyecto;
+- la carpeta `data/wildchat_parquet_con_ids` con los datos proporcionados.
 
-La estructura siguiente es orientativa y debe ajustarse a los archivos reales del repositorio.
+Comprueba Python:
+
+```bash
+python --version
+```
+
+En Linux o macOS, usa `python3` cuando `python` no esté disponible.
+
+## 2. Colocar el proyecto y el archivo `.env`
+
+El repositorio debe quedar con esta estructura mínima:
 
 ```text
-CP/
-├── source.py
-├── schemas.py
-├── verifications.py
-├── requirements.txt
+Chat-Prevention/
 ├── .env
-├── .gitignore
-├── readme.md
+├── README.md
+├── requirements.txt
+├── api_externa_simulada/
+├── data/
+├── procesado/
 ├── trabajo_previo/
-│   └── checar.ipynb
-│   └── creacion_ids.py
-│   └── readme.py
+└── visual_app/
+```
 
+El `.env` se entrega directamente. Debes colocarlo en la raíz del proyecto, es decir, junto a `README.md` y `requirements.txt`. No lo copies dentro de `api_externa_simulada`, `visual_app` ni `data`.
 
-## Requisitos previos
+No modifiques, renombres ni subas el `.env` al repositorio. Contiene claves y configuración privada.
 
-- Python instalado en el equipo.
-- Git para clonar el repositorio.
-- Los datos Parquet generados por el proceso de ingesta.
-- Una API Key válida para los endpoints protegidos.
+## 3. Obtener el repositorio
 
-## Instalación y configuración local
-
-### 1. Clonar el repositorio
+Si todavía no tienes una copia local:
 
 ```bash
 git clone <URL_DEL_REPOSITORIO>
-cd CP
+cd Chat-Prevention
 ```
 
-### 2. Crear el entorno virtual
-
-En Windows:
+Si ya tienes el proyecto, abre una terminal en su carpeta raíz. Todos los comandos siguientes deben ejecutarse desde esa ubicación:
 
 ```bash
-python -m venv entorno
-entorno\Scripts\activate
+cd "<RUTA_LOCAL>/Chat-Prevention"
 ```
 
-En PowerShell:
+Comprueba la raíz antes de continuar:
+
+```bash
+ls
+```
+
+En Windows PowerShell puedes usar:
 
 ```powershell
+Get-ChildItem
+```
+
+## 4. Crear y activar el entorno virtual
+
+### Windows PowerShell
+
+```powershell
+python -m venv entorno
 .\entorno\Scripts\Activate.ps1
 ```
 
-En Linux o macOS:
+### Windows CMD
+
+```bat
+python -m venv entorno
+entorno\Scripts\activate.bat
+```
+
+### Linux o macOS
 
 ```bash
 python3 -m venv entorno
 source entorno/bin/activate
 ```
 
-### 3. Instalar las dependencias
+El entorno virtual está activo cuando el prompt comienza por `(entorno)`.
+
+## 5. Instalar las dependencias
+
+Con el entorno virtual activo:
 
 ```bash
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-### 4. Configurar las variables de entorno
+## 6. Arquitectura obligatoria de la carpeta `data`
 
-Crea el archivo `.env` en la raíz del proyecto si la aplicación utiliza este mecanismo de configuración.
+Coloca los datos entregados exactamente en esta estructura:
 
-Incluye las variables de autenticación y las rutas de datos que espera el código de la API. Por ejemplo, si la aplicación utiliza `ADMIN_API_KEY`:
+```text
+data/
+└── wildchat_parquet_con_ids/
+    ├── procesado_train-00000-of-00127.parquet
+    ├── procesado_train-00001-of-00127.parquet
+    ├── ...
+    ├── procesado_train-00126-of-00127.parquet
+    └── registro_rangos_ids.csv
+```
+
+Características de los datos:
+
+- hay 127 archivos Parquet numerados de `00000` a `00126`;
+- `registro_rangos_ids.csv` relaciona cada archivo con su intervalo de IDs;
+- no uses otra ruta para los datos: la API está configurada para buscar
+  `data/wildchat_parquet_con_ids`;
+- no renombres los archivos ni muevas el CSV sin actualizar la configuración y los nombres del manifiesto.
+
+El CSV debe incluir estas columnas:
+
+| Columna | Descripción |
+|---|---|
+| `archivo_origen` | Nombre del archivo Parquet original |
+| `archivo_destino` | Nombre del archivo procesado utilizado por la API |
+| `total_filas` | Número de registros del archivo |
+| `id_inicio` | Primer ID incluido |
+| `id_fin` | Último ID incluido |
+
+Comprueba los datos en Bash:
+
+```bash
+ls -la data/wildchat_parquet_con_ids
+test -f data/wildchat_parquet_con_ids/registro_rangos_ids.csv
+```
+
+Comprueba los datos en Windows PowerShell:
+
+```powershell
+Get-ChildItem .\data\wildchat_parquet_con_ids
+Test-Path .\data\wildchat_parquet_con_ids\registro_rangos_ids.csv
+```
+
+### Generar los datos procesados desde el repositorio
+
+Si recibes los archivos originales sin IDs y están organizados en `data/wildchat_parquet`, puedes generar la carpeta final:
+
+```bash
+python trabajo_previo/creacion_ids.py
+```
+
+El script:
+
+1. lee los archivos originales cuyo nombre contiene `chunk`;
+2. les asigna IDs consecutivos;
+3. escribe los Parquet procesados en `data/wildchat_parquet_con_ids`;
+4. genera `registro_rangos_ids.csv`.
+
+Este paso no es necesario si ya se ha recibido la carpeta `wildchat_parquet_con_ids` completa.
+
+## 7. Configurar el `.env`
+
+El `.env` entregado debe permanecer en la raíz del proyecto. La aplicación espera estas variables:
 
 ```dotenv
-ADMIN_API_KEY=tu_clave_local
-```
+ADMIN_API_KEY=<clave-administrador>
+EXTERNAL_API_KEY=<misma-clave-administrador>
 
-No publiques claves reales en el repositorio. El archivo `.env` debe estar incluido en `.gitignore`.
 
-La ruta de los archivos Parquet debe coincidir con la configuración utilizada por la aplicación (`DATA_ROOT` y `parquet_path`, según la implementación actual).
+- `ADMIN_API_KEY`: protege las operaciones administrativas de la API de datos;
+- `EXTERNAL_API_KEY`: permite que el backend de visualización consulte la API de datos;
 
-## Proceso de ingesta de datos
+## 8. Ejecutar el proyecto
 
-La API utiliza archivos Parquet como fuente de datos. Antes de iniciar las consultas, es necesario generar o disponer de los archivos procesados.
+Necesitarás tres terminales. En todas activa primero el entorno virtual y cambia a la raíz del proyecto.
 
-El proceso de ingesta debe documentar las siguientes etapas:
-
-1. **Obtención de los datos originales:** indicar su procedencia y cómo descargarlos o acceder a ellos.
-2. **Preparación del entorno de ingesta:** instalar las dependencias y herramientas necesarias.
-3. **Transformación de los datos:** documentar las operaciones de limpieza, transformación y validación realizadas.
-4. **Generación de los archivos Parquet:** especificar el comando que ejecuta el proceso y el directorio de salida.
-5. **División en chunks:** documentar cómo se generan los archivos `procesado_train_chunk_001.parquet`, `procesado_train_chunk_002.parquet`, etc., si el proceso utiliza esta estructura.
-6. **Verificación:** comprobar que los archivos se han generado correctamente y que la API puede leerlos.
-
-### Reproducir la ingesta
+### Terminal 1: API de datos
 
 ```bash
-# Ejecutar desde la raíz del repositorio.
-# Sustituir por el comando real del proceso de ingesta.
-python <script_de_ingesta>.py
+python -m uvicorn api_externa_simulada.source:app --reload --port 8000
 ```
 
-**Importante:** el comando anterior es una plantilla. Para que el proceso sea reproducible, deben indicarse el script real, sus argumentos, la ubicación de los datos de entrada, las dependencias y el directorio final de salida.
+- API: `http://127.0.0.1:8000`
+- Swagger: `http://127.0.0.1:8000/docs`
+- Estado: `http://127.0.0.1:8000/health`
 
-Antes de arrancar la API, verifica que los archivos Parquet esperados existen en la ruta configurada.
-
-## Ejecución de la API
-
-Desde la raíz del proyecto y con el entorno virtual activado:
+### Terminal 2: backend de visualización
 
 ```bash
-uvicorn source:app --reload
+python -m uvicorn visual_app.backend.server:app --reload --port 8001
 ```
 
-Este comando supone que el archivo principal se llama `API.py` y que la instancia de FastAPI se llama `app`.
+- API: `http://127.0.0.1:8001`
+- Swagger: `http://127.0.0.1:8001/docs`
+- Estado: `http://127.0.0.1:8001/api/health`
 
-Por defecto, la API estará disponible en:
+# Estructura del proyecto
 
-- Base URL: `http://127.0.0.1:8000`
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
+```text
+Chat-Prevention/
+├── .env
+├── requirements.txt
+├── README.md
+├── api_externa_simulada/
+│   ├── source.py
+│   ├── schemas.py
+│   ├── verifications.py
+│   └── tests.py
+├── data/
+│   └── wildchat_parquet_con_ids/
+├── procesado/
+│   ├── conversion_vector.py
+│   ├── embed.py
+│   ├── clustering.py
+│   ├── test_embed.py
+│   └── test_clustering.py
+├── trabajo_previo/
+│   ├── checar.ipynb
+│   ├── creacion_ids.py
+│   └── read.md
+└── visual_app/
+    ├── backend/
+    │   ├── server.py
+    │   ├── motor_lectura.py
+    │   ├── pipeline.py
+    │   └── test_motor_lectura.py
+    └── static/
+        ├── index.html
+        ├── chats.html
+        ├── metricas.html
+        ├── clusters.html
+        ├── style.css
+        └── js/
+```
 
-## Endpoints disponibles
+# API de datos
 
-### 1. Comprobar el estado de la API
-
-`GET /health`
-
-Comprueba si la API está operativa. No requiere autenticación según la implementación mostrada.
-
-Ejemplo:
+Comprobar el estado:
 
 ```bash
 curl http://127.0.0.1:8000/health
 ```
 
-Respuesta esperada:
-
-```json
-{
-  "status": "ok"
-}
-```
-
-### 2. Obtener un registro individual o una fila general
-
-`GET /v1/fila`
-
-Este endpoint tiene dos comportamientos:
-
-- **Sin `id`:** devuelve una fila general o aleatoria, sin exigir API Key.
-- **Con `id`:** consulta un registro específico y exige autenticación.
-
-Ejemplo de consulta general:
+Obtener una fila aleatoria:
 
 ```bash
-curl http://127.0.0.1:8000/v1/fila
+curl "http://127.0.0.1:8000/v1/fila"
 ```
 
-Ejemplo de consulta por ID:
+Obtener una fila por ID. Sustituye la clave por el valor de `ADMIN_API_KEY` del `.env`:
 
 ```bash
-curl -H "X-API-Key: TU_CLAVE" \
-  "http://127.0.0.1:8000/v1/fila?id=1"
+curl -H "X-API-Key: <ADMIN_API_KEY>" "http://127.0.0.1:8000/v1/fila?id=1"
 ```
 
-El identificador admitido debe encontrarse entre 1 y 990372.
-
-### 3. Obtener una sección de registros
-
-`GET /v1/seccion`
-
-Devuelve una sección de 20 registros a partir de la posición indicada mediante `offset`. Si no se especifica, se utiliza el valor 0.
-
-Ejemplo:
+Obtener una sección:
 
 ```bash
 curl "http://127.0.0.1:8000/v1/seccion?offset=0"
 ```
 
-Ejemplo con otro desplazamiento:
+Obtener una sección paginada por cursor:
 
 ```bash
-curl "http://127.0.0.1:8000/v1/seccion?offset=20"
+curl "http://127.0.0.1:8000/v2/seccion?cursor=0&limit=20"
 ```
 
-El parámetro `offset` no puede ser negativo ni superior a 990372. La petición no exige una API Key, aunque una clave válida puede influir en la información devuelta según los permisos del usuario.
+Puedes filtrar `v2/seccion` con `q`, `model`, `language`, `country`, `toxic` y `redacted`.
 
-### 4. Obtener un chunk completo
-
-`GET /v1/chunk/{chunk_id}`
-
-Devuelve todos los registros del chunk solicitado. Requiere autenticación mediante API Key.
-
-Ejemplo:
+Obtener un chunk completo:
 
 ```bash
-curl -H "X-API-Key: TU_CLAVE" \
-  http://127.0.0.1:8000/v1/chunk/1
+curl -H "X-API-Key: <ADMIN_API_KEY>" "http://127.0.0.1:8000/v1/chunk/1"
 ```
 
-La API busca un archivo con el patrón `procesado_train_chunk_NNN.parquet`, donde `NNN` es el identificador con tres cifras.
+# API de visualización
 
-Por ejemplo:
+Endpoints principales:
 
-```text
-procesado_train_chunk_001.parquet
+- `GET /api/health`
+- `GET /api/filters`
+- `GET /api/chats`
+- `GET /api/chats/{record_id}`
+- `GET /api/metrics`
+- `GET /api/clusters?n_clusters=5`
+
+Ejemplos:
+
+```bash
+curl "http://127.0.0.1:8001/api/chats?offset=0&limit=20"
+curl "http://127.0.0.1:8001/api/metrics"
+curl "http://127.0.0.1:8001/api/clusters?n_clusters=5"
 ```
 
-El identificador debe ser un entero positivo. Si el chunk no existe, la API devuelve un error 404.
+# Procesamiento y embeddings
 
-## Autenticación
+La carpeta `procesado` contiene:
 
-Los endpoints protegidos reciben la clave a través de la cabecera HTTP `X-API-Key`.
+- `conversion_vector.py`: convierte conversaciones al formato de prompts y respuestas;
+- `embed.py`: genera embeddings con `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`;
+- `clustering.py`: agrupa embeddings con KMeans y los representa mediante PCA.
 
-Ejemplo:
+La primera ejecución de embeddings puede tardar más porque descarga o carga el modelo.
 
-```http
-X-API-Key: TU_CLAVE
-```
+# Pruebas
 
-Las claves deben configurarse de forma segura y no incluirse directamente en el código fuente ni en ejemplos con credenciales reales.
-
-## Validación y errores
-
-La API contempla, entre otros, los siguientes casos:
-
-| Código HTTP | Significado |
-|---|---|
-| 200 | Petición correcta |
-| 400 | Parámetros o identificadores no válidos |
-| 401 | Falta la API Key o es incorrecta en una operación protegida. |
-| 403 | No se puede leer un archivo del chunk por falta de permisos; se devuelve en `GET /v1/chunk/{chunk_id}`. |
-| 404 | Recurso o chunk no encontrado |
-| 422 | Entrada malformada o incompatible con el tipo esperado, por ejemplo un ID no entero. |
-| 500 | Error de configuración o fallo interno |
-| 503 | Almacenamiento no disponible |
-
-El 401 se devuelve para una clave ausente o inválida en los endpoints que exigen autenticación. El 422 corresponde a errores de validación de FastAPI antes de ejecutar el endpoint. El 403 es distinto: indica que la autenticación ya pasó, pero el servidor no tiene permiso para leer el archivo del chunk.
-
-## Pruebas manuales
-
-Se recomienda comprobar, como mínimo:
-
-- Que `/health` devuelve un estado correcto.
-- Que `/v1/fila` devuelve un registro sin especificar un ID.
-- Que `/v1/fila?id=1` funciona con una clave válida.
-- Que `/v1/fila?id=0` devuelve un error de validación.
-- Que `/v1/seccion?offset=0` devuelve una lista de registros.
-- Que `/v1/seccion?offset=-1` devuelve un error.
-- Que `/v1/chunk/1` funciona con una clave autorizada.
-- Que las peticiones protegidas rechazan las credenciales ausentes o incorrectas.
-- Que la API responde correctamente cuando falta un archivo Parquet o un chunk.
-
-## Seguridad
-
-- No subir el archivo `.env` al repositorio.
-- No publicar API Keys reales.
-- Validar las entradas recibidas por la API.
-- Mantener los datos fuente fuera del control de versiones si contienen información sensible.
-- Utilizar credenciales de prueba para las pruebas automatizadas.
-
-## Pruebas automatizadas
-
-Desde la raíz del repositorio, ejecuta las pruebas con:
+Pruebas de la API:
 
 ```bash
 python -m unittest api_externa_simulada.tests
 ```
 
-La suite comprueba, entre otros casos, que una API Key incorrecta en un endpoint protegido devuelve 401, que los IDs malformados devuelven 422 y que los errores de rango devuelven 400. El 403 documentado corresponde a la falta de permisos de lectura de un archivo de chunk.
+Pruebas del procesamiento:
+
+```bash
+python -m unittest procesado.test_embed procesado.test_clustering
+```
+
+Pruebas del cliente de lectura:
+
+```bash
+python -m unittest visual_app.backend.test_motor_lectura
+```
+
+Descubrir todas las pruebas:
+
+```bash
+python -m unittest discover -s . -p "test_*.py"
+```
+
+# Seguridad
+
+- no publiques el `.env`;
+- no añadas API Keys reales a ejemplos o commits;
+- mantén fuera del control de versiones los datos que puedan contener conversaciones sensibles;
+- utiliza claves diferentes en desarrollo y producción;
+- valida el uso de los datos según las restricciones de la fuente.
+
+# Solución de problemas
+
+## `.env` no se carga
+
+- comprueba que está en la raíz del proyecto;
+- reinicia los tres servidores después de modificarlo;
+- no añadas espacios alrededor de `=`.
+
+## Falta `ADMIN_API_KEY`
+
+La API de datos no arrancará si esta variable no existe. Comprueba el `.env` facilitado.
+
+## No se encuentran los Parquet
+
+Comprueba:
+
+```text
+data/wildchat_parquet_con_ids/registro_rangos_ids.csv
+```
+
+Los nombres de `archivo_destino` deben coincidir exactamente con los archivos Parquet existentes.
+
+## La interfaz no se conecta
+
+Comprueba en este orden:
+
+1. la API de datos responde en `http://127.0.0.1:8000`;
+2. el backend de visualización responde en `http://127.0.0.1:8001`;
+3. `EXTERNAL_API_URL=http://127.0.0.1:8000`;
+4. `EXTERNAL_API_KEY` coincide con `ADMIN_API_KEY`;
+5. `VISUAL_APP_CORS_ORIGINS` permite `http://127.0.0.1:5500`.
