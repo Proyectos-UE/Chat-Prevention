@@ -1,10 +1,12 @@
 from bisect import bisect_right
+from collections import OrderedDict
 import csv
 from dataclasses import dataclass
 import os
 import json
 from pathlib import Path
 import secrets
+import threading
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Security, Query
 from fastapi.security import APIKeyHeader
@@ -127,23 +129,92 @@ SHARD_STARTS = [shard.id_inicio for shard in SHARD_MANIFEST]
 TOTAL_IDS = SHARD_MANIFEST[-1].id_fin if SHARD_MANIFEST else 990372
 
 
+def _buscar_shard(id_buscado: int) -> ShardInfo | None:
+    if not SHARD_MANIFEST:
+        return None
+    pos = bisect_right(SHARD_STARTS, id_buscado) - 1
+    if pos >= 0:
+        shard = SHARD_MANIFEST[pos]
+        if shard.id_inicio <= id_buscado <= shard.id_fin:
+            return shard
+    return None
+
+
 def obtener_chunk_directo(id_buscado: int, total_ids: int = TOTAL_IDS) -> tuple[str, bool]:
     if id_buscado < 1 or id_buscado > total_ids:
         return f"ID {id_buscado} fuera de rango (1 - {total_ids})", False
 
     if SHARD_MANIFEST:
-        pos = bisect_right(SHARD_STARTS, id_buscado) - 1
-        if pos >= 0:
-            shard = SHARD_MANIFEST[pos]
-            if shard.id_inicio <= id_buscado <= shard.id_fin:
-                return shard.filename, True
+        shard = _buscar_shard(id_buscado)
+        if shard is not None:
+            return shard.filename, True
         return f"Archivo no encontrado para ID {id_buscado}", False
 
     # Fallback clásico si no hubo manifiesto al arrancar
     num_chunk = ((id_buscado - 1) // CHUNK_SIZE) + 1
     return f"procesado_train_chunk_{num_chunk:03d}.parquet", True
-    
-        
+
+
+CACHE_BLOCK_ROWS = 5000
+CACHE_MAX_BYTES = int(os.getenv("SOURCE_CACHE_MAX_MB", "500")) * 1024 * 1024
+
+
+class _ShardBlockCache:
+    """Caché LRU de bloques de filas con presupuesto estricto de RAM."""
+
+    def __init__(self, max_bytes: int) -> None:
+        self._max_bytes = max(max_bytes, 0)
+        self._total_bytes = 0
+        self._entries: OrderedDict[tuple[str, int, int], tuple[pl.DataFrame, int]] = OrderedDict()
+        self._lock = threading.RLock()
+
+    def get_block(self, shard_path: str, block_start: int, block_end: int) -> pl.DataFrame:
+        key = (shard_path, block_start, block_end)
+        with self._lock:
+            hit = self._entries.get(key)
+            if hit is not None:
+                self._entries.move_to_end(key)
+                return hit[0]
+
+        df = (
+            pl.scan_parquet(shard_path)
+            .filter((pl.col("id") >= block_start) & (pl.col("id") <= block_end))
+            .collect()
+        )
+        size_bytes = int(df.estimated_size())
+
+        with self._lock:
+            if key in self._entries:
+                self._entries.move_to_end(key)
+                return self._entries[key][0]
+
+            # Si un único bloque supera el tope configurado, se devuelve sin retenerlo en RAM.
+            if size_bytes > self._max_bytes:
+                return df
+
+            while self._entries and (self._total_bytes + size_bytes > self._max_bytes):
+                _, (_, evicted_bytes) = self._entries.popitem(last=False)
+                self._total_bytes -= evicted_bytes
+
+            self._entries[key] = (df, size_bytes)
+            self._total_bytes += size_bytes
+            return df
+
+
+_BLOCK_CACHE = _ShardBlockCache(CACHE_MAX_BYTES)
+
+
+def _rango_bloque(id_buscado: int, shard: ShardInfo | None) -> tuple[int, int]:
+    if shard is not None:
+        offset = (id_buscado - shard.id_inicio) // CACHE_BLOCK_ROWS
+        block_start = shard.id_inicio + offset * CACHE_BLOCK_ROWS
+        block_end = min(block_start + CACHE_BLOCK_ROWS - 1, shard.id_fin)
+        return block_start, block_end
+    offset = (id_buscado - 1) // CACHE_BLOCK_ROWS
+    block_start = offset * CACHE_BLOCK_ROWS + 1
+    return block_start, block_start + CACHE_BLOCK_ROWS - 1
+
+
 def obtener_registro_por_id(id: int, is_admin: bool) -> ConversationRecord:
     res, code = obtener_chunk_directo(id)
     if not code:
@@ -151,11 +222,8 @@ def obtener_registro_por_id(id: int, is_admin: bool) -> ConversationRecord:
         raise HTTPException(status_code=404, detail="Record not found")
     
     parquet_file = DATA_ROOT / parquet_path / res
-    df_row = (
-        pl.scan_parquet(parquet_file)
-        .filter(pl.col("id") == id)
-        .collect()
-    )
+    block_start, block_end = _rango_bloque(id, _buscar_shard(id))
+    df_row = _BLOCK_CACHE.get_block(str(parquet_file), block_start, block_end).filter(pl.col("id") == id)
     if df_row.is_empty():
         raise ValueError(f"Fila {id} no encontrada en {parquet_file}")
     
@@ -323,15 +391,27 @@ def obtener_seccion_cursor(
         if not shard_file.is_file():
             continue
 
-        remaining = (limit + 1) - len(raw_dicts)
-        query = pl.scan_parquet(shard_file).filter(pl.col("id") >= start_id)
-        if not is_admin:
-            query = query.filter((pl.col("toxic") == False) & (pl.col("redacted") == False))
+        block_start, block_end = _rango_bloque(max(start_id, shard.id_inicio), shard)
+        while block_start <= shard.id_fin:
+            remaining = (limit + 1) - len(raw_dicts)
+            df_block = _BLOCK_CACHE.get_block(str(shard_file), block_start, block_end).filter(
+                pl.col("id") >= start_id
+            )
+            if not is_admin:
+                df_block = df_block.filter(
+                    (pl.col("toxic") == False) & (pl.col("redacted") == False)
+                )
 
-        # Pedimos limit + 1 en total para saber si hay página siguiente leyendo lo mínimo necesario.
-        rows_df = query.limit(remaining).collect()
-        if not rows_df.is_empty():
-            raw_dicts.extend(rows_df.to_dicts())
+            # Pedimos limit + 1 en total para saber si hay página siguiente sin leer bloques extra.
+            rows_df = df_block.head(remaining)
+            if not rows_df.is_empty():
+                raw_dicts.extend(rows_df.to_dicts())
+            if len(raw_dicts) > limit:
+                break
+
+            block_start = block_end + 1
+            block_end = min(block_start + CACHE_BLOCK_ROWS - 1, shard.id_fin)
+
         if len(raw_dicts) > limit:
             break
 

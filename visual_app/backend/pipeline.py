@@ -88,7 +88,6 @@ class Pipeline:
             )
 
         from procesado.clustering import visualize_clusters
-        import matplotlib.pyplot as plt
         import numpy as np
 
         embeddings = [self._embedding(record) for record in records]
@@ -109,4 +108,4 @@ class Pipeline:
                 ],
             }
         finally:
-            plt.close(figure)
+            figure.clear()

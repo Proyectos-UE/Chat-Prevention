@@ -1,6 +1,5 @@
 import unittest
 
-import matplotlib.pyplot as plt
 import numpy as np
 
 from procesado.clustering import visualize_clusters
@@ -21,7 +20,6 @@ class ClusteringTests(unittest.TestCase):
 
         self.assertEqual(labels.shape, (4,))
         self.assertEqual(set(labels), {0, 1})
-        plt.close(figure)
 
     def test_rejects_non_matrix_embeddings(self) -> None:
         with self.assertRaisesRegex(ValueError, "bidimensional"):
