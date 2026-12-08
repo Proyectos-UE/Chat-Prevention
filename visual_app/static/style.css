@@ -1,8 +1,5 @@
 :root {
   --bg: #0b1020;
-  --bg-elevated: #121933;
-  --bg-surface: #17203f;
-  --bg-subtle: #1d284d;
   --border: #2a3764;
   --border-strong: #3c4e8a;
   --text: #eef2ff;
@@ -17,12 +14,6 @@
   --warning-soft: rgba(245, 158, 11, 0.16);
   --danger: #ef4444;
   --danger-soft: rgba(239, 68, 68, 0.16);
-  --user-bubble: #1d2c5a;
-  --assistant-bubble: #152238;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --shadow: 0 12px 32px rgba(4, 8, 22, 0.4);
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 }
@@ -38,7 +29,6 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: radial-gradient(circle at top right, #162044 0%, var(--bg) 52%);
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.5;
@@ -74,8 +64,6 @@ select {
   background: rgba(18, 25, 51, 0.88);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
   margin-bottom: 18px;
 }
 
@@ -88,8 +76,6 @@ select {
 .brand-badge {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), #22d3ee);
   display: grid;
   place-items: center;
   font-weight: 800;
@@ -118,7 +104,6 @@ select {
 
 .nav-link {
   padding: 8px 14px;
-  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   color: var(--text-muted);
   font-size: 0.9rem;
@@ -128,7 +113,6 @@ select {
 
 .nav-link:hover {
   color: var(--text);
-  background: var(--bg-subtle);
 }
 
 .nav-link.active {
@@ -139,11 +123,8 @@ select {
 
 /* Panels & Cards */
 .panel {
-  background: var(--bg-elevated);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   padding: 18px 20px;
-  box-shadow: var(--shadow);
 }
 
 .panel + .panel {
@@ -177,9 +158,7 @@ select {
   width: 100%;
   height: 38px;
   padding: 0 12px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-surface);
   color: var(--text);
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -188,7 +167,6 @@ select {
 .field input:focus,
 .field select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .filter-actions {
@@ -203,9 +181,7 @@ select {
   gap: 6px;
   height: 38px;
   padding: 0 14px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-surface);
   color: var(--text);
   font-size: 0.88rem;
   font-weight: 600;
@@ -214,7 +190,6 @@ select {
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--bg-subtle);
   border-color: var(--border-strong);
 }
 
@@ -267,7 +242,6 @@ select {
   height: 14px;
   border: 2px solid rgba(255, 255, 255, 0.25);
   border-top-color: var(--accent-hover);
-  border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
 
@@ -283,11 +257,9 @@ select {
   align-items: center;
   gap: 5px;
   padding: 3px 9px;
-  border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
   border: 1px solid var(--border);
-  background: var(--bg-subtle);
   color: var(--text-muted);
 }
 
@@ -342,15 +314,12 @@ select {
   flex: 1 1 280px;
   height: 42px;
   padding: 0 14px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-surface);
 }
 
 .quick-search input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .menu-grid {
@@ -364,9 +333,7 @@ select {
   flex-direction: column;
   gap: 10px;
   padding: 20px;
-  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   transition: transform 0.15s ease, border-color 0.15s ease;
 }
 
@@ -425,9 +392,7 @@ select {
 .kbd {
   display: inline-block;
   padding: 1px 6px;
-  border-radius: 5px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -443,9 +408,7 @@ select {
   width: 120px;
   height: 36px;
   padding: 0 10px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-surface);
 }
 
 .chat-meta {
@@ -454,9 +417,7 @@ select {
   gap: 8px;
   align-items: center;
   padding: 14px 16px;
-  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   margin-bottom: 16px;
 }
 
@@ -468,18 +429,14 @@ select {
 
 .turn-card {
   padding: 14px 16px;
-  border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: var(--bg-surface);
 }
 
 .turn-card.role-user {
-  background: var(--user-bubble);
   border-color: #2f458a;
 }
 
 .turn-card.role-assistant {
-  background: var(--assistant-bubble);
   border-color: #26385e;
 }
 
@@ -511,9 +468,7 @@ select {
 .moderation-details {
   margin-top: 16px;
   padding: 12px 14px;
-  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
 }
 
 .moderation-details summary {
@@ -527,7 +482,6 @@ select {
   margin: 12px 0 0;
   padding: 12px;
   background: var(--bg);
-  border-radius: var(--radius-sm);
   overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -556,9 +510,7 @@ select {
 .inline-control input {
   height: 34px;
   padding: 0 10px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-surface);
   color: var(--text);
 }
 
@@ -571,9 +523,7 @@ select {
 
 .kpi-card {
   padding: 16px 18px;
-  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
 }
 
 .kpi-label {
@@ -604,9 +554,7 @@ select {
 
 .chart-card {
   padding: 18px;
-  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -640,28 +588,13 @@ select {
 
 .bar-track {
   height: 12px;
-  border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), #22d3ee);
   transition: width 0.25s ease;
-}
-
-.bar-fill.is-danger {
-  background: linear-gradient(90deg, #ef4444, #f97316);
-}
-
-.bar-fill.is-warning {
-  background: linear-gradient(90deg, #f59e0b, #eab308);
-}
-
-.bar-fill.is-success {
-  background: linear-gradient(90deg, #10b981, #22d3ee);
 }
 
 .bar-count {
@@ -680,9 +613,7 @@ select {
 
 .scatter-stage {
   position: relative;
-  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   padding: 14px;
 }
 
@@ -697,8 +628,6 @@ select {
   height: 100%;
   display: block;
   cursor: crosshair;
-  border-radius: var(--radius-sm);
-  background: radial-gradient(circle at center, #141d3b 0%, #0d1327 100%);
 }
 
 .cluster-legend {
@@ -713,9 +642,7 @@ select {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 999px;
   border: 1px solid var(--border);
-  background: var(--bg-elevated);
   font-size: 0.78rem;
   cursor: pointer;
   transition: border-color 0.15s ease, opacity 0.15s ease;
@@ -732,13 +659,10 @@ select {
 .legend-dot {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
 }
 
 .cluster-inspector {
-  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   padding: 16px;
   max-height: 560px;
   overflow-y: auto;
@@ -754,12 +678,10 @@ select {
   z-index: 50;
   pointer-events: none;
   padding: 8px 10px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: rgba(11, 16, 32, 0.95);
   color: var(--text);
   font-size: 0.78rem;
-  box-shadow: var(--shadow);
   white-space: nowrap;
 }
 
@@ -768,7 +690,6 @@ select {
   text-align: center;
   color: var(--text-muted);
   border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
 }
 
 @media (max-width: 1080px) {

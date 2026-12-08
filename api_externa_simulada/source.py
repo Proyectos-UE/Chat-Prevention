@@ -19,7 +19,7 @@ import polars as pl
 import random
 
 
-app = FastAPI(title="Fuente Wildcaht", version="0.1.0")
+app = FastAPI(title="Fuente Wildchat", version="0.1.0")
 load_dotenv(override=True)
 
 raw_cors_origins = os.getenv("CORS_ORIGINS", "")
