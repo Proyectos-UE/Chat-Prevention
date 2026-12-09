@@ -1,19 +1,23 @@
 :root {
-  --bg: #202020;
-  --border: #505050;
-  --border-strong: #606060;
-  --text: #ffffff;
-  --text-muted: #cccccc;
-  --text-dim: #aaaaaa;
-  --accent: #0066cc;
-  --accent-hover: #0052a3;
-  --accent-soft:#003366;
-  --success: #008000;
-  --success-soft: #004000;
-  --warning: #cc8800;
-  --warning-soft: #664400;
-  --danger: #cc0000;
-  --danger-soft:#660000;
+  --bg: #202633;
+  --panel-bg: #2b3547;
+  --panel-blue: #293d55;
+  --panel-teal: #294541;
+  --panel-purple: #3a3450;
+  --input-bg: #374458;
+  --canvas-bg: #263b49;
+
+  --border: #536176;
+  --border-strong: #718198;
+
+  --text: #f4f6fb;
+  --text-muted: #c3ccda;
+  --text-dim: #9eacbf;
+
+  --success: #32cc10;
+  --warning: #f0ec10;
+  --danger: #cd000e;
+
   --font-sans: "Open Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 }
@@ -62,8 +66,7 @@ select {
   justify-content: space-between;
   gap: 16px;
   padding: 14px 20px;
-  background: rgba(18, 25, 51, 0.88);
-  backdrop-filter: blur(10px);
+  background: #2c354b;
   border: 1px solid var(--border);
   margin-bottom: 18px;
 }
@@ -83,7 +86,7 @@ select {
   font-size: 0.95rem;
   color: #ffffff;
   letter-spacing: 0.03em;
-  background: var(--accent);
+  background: #3b82f6;
 }
 
 .brand-title {
@@ -119,14 +122,15 @@ select {
 
 .nav-link.active {
   color: #ffffff;
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: #244b7a;
+  border-color: #3b82f6;
 }
 
 /* Panels & Cards */
 .panel {
   border: 1px solid var(--border);
   padding: 18px 20px;
+  background: var(--panel-bg);
 }
 
 .panel + .panel {
@@ -164,11 +168,12 @@ select {
   color: var(--text);
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  background: var(--input-bg);
 }
 
 .field input:focus,
 .field select:focus {
-  border-color: var(--accent);
+  border-color: #3b82f6;
 }
 
 .filter-actions {
@@ -201,14 +206,14 @@ select {
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: #3b82f6;
+  border-color: #3b82f6;
   color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: #2563eb;
+  border-color: #2563eb;
 }
 
 .btn-ghost {
@@ -243,7 +248,7 @@ select {
   width: 14px;
   height: 14px;
   border: 2px solid rgba(255, 255, 255, 0.25);
-  border-top-color: var(--accent-hover);
+  border-top-color: #2563eb;
   animation: spin 0.7s linear infinite;
 }
 
@@ -266,7 +271,7 @@ select {
 }
 
 .badge-accent {
-  background: var(--accent-soft);
+  background: #244b7a;
   border-color: rgba(99, 102, 241, 0.45);
   color: #c7d2fe;
 }
@@ -317,11 +322,12 @@ select {
   height: 42px;
   padding: 0 14px;
   border: 1px solid var(--border);
+  background: var(--input-bg);
 }
 
 .quick-search input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: #3b82f6;
 }
 
 .menu-grid {
@@ -337,11 +343,12 @@ select {
   padding: 20px;
   border: 1px solid var(--border);
   transition: transform 0.15s ease, border-color 0.15s ease;
+  background: var(--panel-purple);
 }
 
 .menu-card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
+  border-color: #3b82f6;
 }
 
 .menu-card-tag {
@@ -349,7 +356,7 @@ select {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--accent-hover);
+  color: #2563eb;
 }
 
 .menu-card h2 {
@@ -421,6 +428,7 @@ select {
   padding: 14px 16px;
   border: 1px solid var(--border);
   margin-bottom: 16px;
+  background: var(--panel-blue);
 }
 
 .chat-thread {
@@ -432,6 +440,7 @@ select {
 .turn-card {
   padding: 14px 16px;
   border: 1px solid var(--border);
+  background: var(--panel-bg);
 }
 
 .turn-card.role-user {
@@ -526,6 +535,7 @@ select {
 .kpi-card {
   padding: 16px 18px;
   border: 1px solid var(--border);
+  background: var(--panel-teal);
 }
 
 .kpi-label {
@@ -560,6 +570,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background: var(--panel-blue);
 }
 
 .chart-card h3 {
@@ -597,7 +608,7 @@ select {
 .bar-fill {
   height: 100%;
   transition: width 0.25s ease;
-  background: var(--accent);
+  background: #3b82f6;
 }
 
 .bar-count {
@@ -618,6 +629,7 @@ select {
   position: relative;
   border: 1px solid var(--border);
   padding: 14px;
+  background: var(--panel-purple);
 }
 
 .scatter-canvas-wrap {
@@ -631,7 +643,7 @@ select {
   height: 100%;
   display: block;
   cursor: crosshair;
-  background: var(--bg-surface);
+  background: var(--canvas-bg);
 }
 
 .cluster-legend {
@@ -670,6 +682,7 @@ select {
   padding: 16px;
   max-height: 560px;
   overflow-y: auto;
+  background: var(--panel-teal);
 }
 
 .cluster-inspector h3 {
