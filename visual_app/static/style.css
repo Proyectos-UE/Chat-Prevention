@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Raleway:wght@400;500;600;700;800&display=swap');
+
 :root {
   --bg: #252d38;
 
@@ -21,8 +23,8 @@
   --warning: #bda208;
   --danger: #d30707;
 
-  --font-sans: "Open Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --font-title: "Raleway";
+  --font-body: "Merriweather";
 }
 
 *,
@@ -757,13 +759,81 @@ select {
   background: var(--panel-plum);
 }
 
+body {
+  font-family: var(--font-body);
+}
+
 h1,
 h2,
 h3,
+h4,
+h5,
+h6,
 .hero-title,
 .brand-title,
 .menu-card h2,
 .chart-card h3,
 .cluster-inspector h3 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-title);
+}
+
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.turn-card.role-user {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: 80%;
+  background: #245c48;
+  border: 1px solid #3d9974;
+  border-radius: 16px 16px 16px 4px;
+  padding: 14px 18px;
+}
+
+.turn-card.role-assistant {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 80%;
+  background: #284b78;
+  border: 1px solid #568bd0;
+  border-radius: 16px 16px 4px 16px;
+  padding: 14px 18px;
+}
+
+.turn-content {
+  color: #f8fafc;
+  line-height: 1.65;
+}
+
+.turn-header {
+  color: #e0e7ef;
+}
+
+@media (max-width: 680px) {
+  .turn-card.role-user,
+  .turn-card.role-assistant {
+    max-width: 94%;
+  }
+}
+
+.brand-badge {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: block;
+  object-fit: contain;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.brand-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
