@@ -32,6 +32,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.5;
+  background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -82,6 +83,7 @@ select {
   font-size: 0.95rem;
   color: #ffffff;
   letter-spacing: 0.03em;
+  background: var(--accent);
 }
 
 .brand-title {
@@ -270,19 +272,19 @@ select {
 }
 
 .badge-danger {
-  background: var(--danger-soft);
+  background: #cc0000;
   border-color: rgba(239, 68, 68, 0.45);
   color: #fecaca;
 }
 
 .badge-warning {
-  background: var(--warning-soft);
+  background: #cc8800;
   border-color: rgba(245, 158, 11, 0.45);
   color: #fde68a;
 }
 
 .badge-success {
-  background: var(--success-soft);
+  background: #008000;
   border-color: rgba(16, 185, 129, 0.45);
   color: #a7f3d0;
 }
@@ -595,6 +597,7 @@ select {
 .bar-fill {
   height: 100%;
   transition: width 0.25s ease;
+  background: var(--accent);
 }
 
 .bar-count {
@@ -628,6 +631,7 @@ select {
   height: 100%;
   display: block;
   cursor: crosshair;
+  background: var(--bg-surface);
 }
 
 .cluster-legend {
