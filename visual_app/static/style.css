@@ -1,22 +1,25 @@
 :root {
-  --bg: #202633;
-  --panel-bg: #2b3547;
-  --panel-blue: #293d55;
-  --panel-teal: #294541;
-  --panel-purple: #3a3450;
-  --input-bg: #374458;
-  --canvas-bg: #263b49;
+  --bg: #252d38;
 
-  --border: #536176;
-  --border-strong: #718198;
+  --panel-bg: #304249;
+  --panel-sage: #354641;
+  --panel-terracotta: #4a3b37;
+  --panel-plum: #40394a;
+  --input-bg: #394555;
+  --canvas-bg: #293943;
 
-  --text: #f4f6fb;
-  --text-muted: #c3ccda;
-  --text-dim: #9eacbf;
+  --border: #596777;
+  --border-strong: #78899a;
 
-  --success: #32cc10;
-  --warning: #f0ec10;
-  --danger: #cd000e;
+  --text: #f3f1ed;
+  --text-muted: #c6cbd0;
+  --text-dim: #a4adb5;
+
+  --accent-hover: #82a6d8;
+
+  --success: #1aa006;
+  --warning: #bda208;
+  --danger: #d30707;
 
   --font-sans: "Open Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
@@ -50,6 +53,8 @@ input,
 select {
   font: inherit;
   color: inherit;
+  background: var(--input-bg);
+  color: var(--text);
 }
 
 .app-shell {
@@ -66,7 +71,7 @@ select {
   justify-content: space-between;
   gap: 16px;
   padding: 14px 20px;
-  background: #2c354b;
+  background: #30394b;
   border: 1px solid var(--border);
   margin-bottom: 18px;
 }
@@ -174,6 +179,8 @@ select {
 .field input:focus,
 .field select:focus {
   border-color: #3b82f6;
+  background: var(--input-bg);
+  color: var(--text);
 }
 
 .filter-actions {
@@ -343,7 +350,7 @@ select {
   padding: 20px;
   border: 1px solid var(--border);
   transition: transform 0.15s ease, border-color 0.15s ease;
-  background: var(--panel-purple);
+  background: var(--panel-plum);
 }
 
 .menu-card:hover {
@@ -428,7 +435,7 @@ select {
   padding: 14px 16px;
   border: 1px solid var(--border);
   margin-bottom: 16px;
-  background: var(--panel-blue);
+  background: var(--panel-sage);
 }
 
 .chat-thread {
@@ -445,10 +452,12 @@ select {
 
 .turn-card.role-user {
   border-color: #2f458a;
+  background: var(--panel-sage);
 }
 
 .turn-card.role-assistant {
   border-color: #26385e;
+  background: var(--panel-bg);
 }
 
 .turn-header {
@@ -480,6 +489,7 @@ select {
   margin-top: 16px;
   padding: 12px 14px;
   border: 1px solid var(--border);
+  background: var(--panel-terracotta)
 }
 
 .moderation-details summary {
@@ -523,6 +533,7 @@ select {
   padding: 0 10px;
   border: 1px solid var(--border);
   color: var(--text);
+  background: var(--input-bg);
 }
 
 .kpi-grid {
@@ -535,7 +546,7 @@ select {
 .kpi-card {
   padding: 16px 18px;
   border: 1px solid var(--border);
-  background: var(--panel-teal);
+  background: var(--panel-sage);
 }
 
 .kpi-label {
@@ -570,7 +581,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: var(--panel-blue);
+  background: var(--panel-terracotta);
 }
 
 .chart-card h3 {
@@ -629,7 +640,7 @@ select {
   position: relative;
   border: 1px solid var(--border);
   padding: 14px;
-  background: var(--panel-purple);
+  background: var(--panel-plum);
 }
 
 .scatter-canvas-wrap {
@@ -682,7 +693,7 @@ select {
   padding: 16px;
   max-height: 560px;
   overflow-y: auto;
-  background: var(--panel-teal);
+  background: var(--panel-sage);
 }
 
 .cluster-inspector h3 {
@@ -707,6 +718,7 @@ select {
   text-align: center;
   color: var(--text-muted);
   border: 1px dashed var(--border);
+  background: var(--panel-bg);
 }
 
 @media (max-width: 1080px) {
@@ -731,4 +743,27 @@ select {
   .charts-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.kpi-card:nth-child(3n + 1) {
+  background: var(--panel-sage);
+}
+
+.kpi-card:nth-child(3n + 2) {
+  background: var(--panel-terracotta);
+}
+
+.kpi-card:nth-child(3n) {
+  background: var(--panel-plum);
+}
+
+h1,
+h2,
+h3,
+.hero-title,
+.brand-title,
+.menu-card h2,
+.chart-card h3,
+.cluster-inspector h3 {
+  font-family: Georgia, "Times New Roman", serif;
 }
