@@ -1,27 +1,27 @@
 @import url('https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Raleway:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg: #252d38;
+  --bg: #202a36;
+  --panel-bg: #354653;
+  --panel-blue: #304f70;
+  --panel-sage: #246b55;
+  --panel-terracotta: #914f3e;
+  --panel-plum: #654a82;
+  --input-bg: #3b5062;
+  --canvas-bg: #2b4856;
 
-  --panel-bg: #304249;
-  --panel-sage: #354641;
-  --panel-terracotta: #4a3b37;
-  --panel-plum: #40394a;
-  --input-bg: #394555;
-  --canvas-bg: #293943;
+  --border: #71899b;
+  --border-strong: #a0b8c9;
 
-  --border: #596777;
-  --border-strong: #78899a;
+  --text: #fffaf2;
+  --text-muted: #e0e5e9;
+  --text-dim: #bdcbd5;
 
-  --text: #f3f1ed;
-  --text-muted: #c6cbd0;
-  --text-dim: #a4adb5;
+  --accent-hover: #5596f5;
 
-  --accent-hover: #82a6d8;
-
-  --success: #1aa006;
-  --warning: #bda208;
-  --danger: #d30707;
+  --success: #069322;
+  --warning: #d6ba08;
+  --danger: #de081a;
 
   --font-title: "Raleway";
   --font-body: "Merriweather";
@@ -821,8 +821,8 @@ h6,
 }
 
 .brand-badge {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
   display: block;
   object-fit: contain;
