@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clusters 2D — Chat Prevention</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" data-preserve-query>
+          <img class="brand-badge" src="cp_logo.png" alt="Chat Prevention">
+            <div>
+              <h1 class="brand-title">Chat Prevention</h1>
+              <p class="brand-subtitle">Exploración de conversaciones, métricas y clusters</p>
+            </div>
+        </a>
+        <nav class="nav-tabs" aria-label="Vistas principales">
+          <a class="nav-link" href="index.html" data-preserve-query>Inicio</a>
+          <a class="nav-link" href="chats.html" data-preserve-query>Chats</a>
+          <a class="nav-link" href="metricas.html" data-preserve-query>Métricas</a>
+          <a class="nav-link active" href="clusters.html" data-preserve-query>Clusters</a>
+        </nav>
+      </header>
+
+      <section class="panel" aria-label="Barra de filtros">
+        <form id="filter-form" class="filter-bar">
+          <div class="field">
+            <label for="filter-q">Búsqueda</label>
+            <input
+              id="filter-q"
+              name="q"
+              type="search"
+              maxlength="200"
+              placeholder="Texto en la conversación..."
+            />
+          </div>
+          <div class="field">
+            <label for="filter-model">Modelo</label>
+            <select id="filter-model" name="model">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-language">Idioma</label>
+            <select id="filter-language" name="language">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-country">País</label>
+            <select id="filter-country" name="country">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-toxic">Tóxico</label>
+            <select id="filter-toxic" name="toxic">
+              <option value="">Todos</option>
+              <option value="false">No</option>
+              <option value="true">Sí</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-redacted">Redactado</label>
+            <select id="filter-redacted" name="redacted">
+              <option value="">Todos</option>
+              <option value="false">No</option>
+              <option value="true">Sí</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            <button type="button" id="clear-filters" class="btn btn-ghost">Limpiar</button>
+          </div>
+        </form>
+
+        <div class="status-row">
+          <div id="status-message" class="status-message" aria-live="polite">
+            Listo para calcular clusters.
+          </div>
+          <div id="loaded-badge" class="badge">Cargados: 0</div>
+        </div>
+      </section>
+
+      <main class="panel">
+        <div class="section-controls">
+          <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+            <label class="inline-control" for="n-clusters">
+              Grupos (K):
+              <input id="n-clusters-range" type="range" min="1" max="20" value="5" />
+              <input
+                id="n-clusters"
+                type="number"
+                min="1"
+                max="20"
+                value="5"
+                style="width: 64px;"
+              />
+            </label>
+
+            <label class="inline-control" for="cluster-sample-size">
+              Muestra:
+              <select id="cluster-sample-size">
+                <option value="50">50 chats</option>
+                <option value="100">100 chats</option>
+                <option value="250" selected>250 chats</option>
+                <option value="500">500 chats</option>
+                <option value="1000">1000 chats</option>
+              </select>
+            </label>
+          </div>
+
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="recluster-btn" class="btn btn-primary">
+              Re-clusterizar
+            </button>
+            <button type="button" id="reset-zoom-btn" class="btn">
+              Restablecer zoom
+            </button>
+          </div>
+        </div>
+
+        <div class="clusters-layout">
+          <div class="scatter-stage">
+            <div class="scatter-canvas-wrap">
+              <canvas id="clusters-canvas" aria-label="Mapa 2D de clusters"></canvas>
+            </div>
+            <div id="cluster-legend" class="cluster-legend" aria-label="Leyenda de grupos"></div>
+          </div>
+
+          <aside id="cluster-inspector" class="cluster-inspector">
+            <h3>Inspector de conversación</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">
+              Haz clic en cualquier punto del mapa 2D para ver el detalle de la conversación y su grupo asignado.
+            </p>
+          </aside>
+        </div>
+      </main>
+    </div>
+
+    <div id="cluster-tooltip" class="chart-tooltip" hidden></div>
+
+    <script src="js/query_url.js"></script>
+    <script src="js/clusters.js"></script>
+  </body>
+</html>

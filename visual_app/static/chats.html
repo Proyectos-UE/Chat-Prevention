@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Visor de Chats — Chat Prevention</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" data-preserve-query>
+          <img class="brand-badge" src="cp_logo.png" alt="Chat Prevention">
+            <div>
+              <h1 class="brand-title">Chat Prevention</h1>
+              <p class="brand-subtitle">Exploración de conversaciones, métricas y clusters</p>
+            </div>
+        </a>
+        <nav class="nav-tabs" aria-label="Vistas principales">
+          <a class="nav-link" href="index.html" data-preserve-query>Inicio</a>
+          <a class="nav-link active" href="chats.html" data-preserve-query>Chats</a>
+          <a class="nav-link" href="metricas.html" data-preserve-query>Métricas</a>
+          <a class="nav-link" href="clusters.html" data-preserve-query>Clusters</a>
+        </nav>
+      </header>
+
+      <section class="panel" aria-label="Barra de filtros">
+        <form id="filter-form" class="filter-bar">
+          <div class="field">
+            <label for="filter-q">Búsqueda</label>
+            <input
+              id="filter-q"
+              name="q"
+              type="search"
+              maxlength="200"
+              placeholder="Texto en la conversación..."
+            />
+          </div>
+          <div class="field">
+            <label for="filter-model">Modelo</label>
+            <select id="filter-model" name="model">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-language">Idioma</label>
+            <select id="filter-language" name="language">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-country">País</label>
+            <select id="filter-country" name="country">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-toxic">Tóxico</label>
+            <select id="filter-toxic" name="toxic">
+              <option value="">Todos</option>
+              <option value="false">No</option>
+              <option value="true">Sí</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-redacted">Redactado</label>
+            <select id="filter-redacted" name="redacted">
+              <option value="">Todos</option>
+              <option value="false">No</option>
+              <option value="true">Sí</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            <button type="button" id="clear-filters" class="btn btn-ghost">Limpiar</button>
+          </div>
+        </form>
+
+        <div class="status-row">
+          <div id="status-message" class="status-message" aria-live="polite">
+            Listo para consultar conversaciones.
+          </div>
+          <div id="loaded-badge" class="badge">Cargados: 0</div>
+        </div>
+      </section>
+
+      <main class="panel">
+        <div class="viewer-toolbar">
+          <div class="pager-controls">
+            <button type="button" id="prev-btn" class="btn" disabled>← Anterior</button>
+            <span id="pointer-label" class="pointer-label">0 de 0</span>
+            <button type="button" id="next-btn" class="btn" disabled>Siguiente →</button>
+            <span class="kbd-hint">
+              Teclas <span class="kbd">←</span> / <span class="kbd">→</span>
+            </span>
+          </div>
+
+          <form id="jump-form" class="jump-form">
+            <input
+              id="jump-id"
+              type="number"
+              min="1"
+              placeholder="Ir a ID..."
+              aria-label="Ir a ID de conversación"
+            />
+            <button type="submit" class="btn">Buscar ID</button>
+          </form>
+        </div>
+
+        <div id="chat-viewer">
+          <div class="empty-state">Cargando conversaciones...</div>
+        </div>
+      </main>
+    </div>
+
+    <script src="js/query_url.js"></script>
+    <script src="js/chats.js"></script>
+  </body>
+</html>

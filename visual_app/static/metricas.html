@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Métricas — Chat Prevention</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" data-preserve-query>
+          <img class="brand-badge" src="cp_logo.png" alt="Chat Prevention">
+            <div>
+              <h1 class="brand-title">Chat Prevention</h1>
+              <p class="brand-subtitle">Exploración de conversaciones, métricas y clusters</p>
+            </div>
+        </a>
+        <nav class="nav-tabs" aria-label="Vistas principales">
+          <a class="nav-link" href="index.html" data-preserve-query>Inicio</a>
+          <a class="nav-link" href="chats.html" data-preserve-query>Chats</a>
+          <a class="nav-link active" href="metricas.html" data-preserve-query>Métricas</a>
+          <a class="nav-link" href="clusters.html" data-preserve-query>Clusters</a>
+        </nav>
+      </header>
+
+      <section class="panel" aria-label="Barra de filtros">
+        <form id="filter-form" class="filter-bar">
+          <div class="field">
+            <label for="filter-q">Búsqueda</label>
+            <input
+              id="filter-q"
+              name="q"
+              type="search"
+              maxlength="200"
+              placeholder="Texto en la conversación..."
+            />
+          </div>
+          <div class="field">
+            <label for="filter-model">Modelo</label>
+            <select id="filter-model" name="model">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-language">Idioma</label>
+            <select id="filter-language" name="language">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-country">País</label>
+            <select id="filter-country" name="country">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-toxic">Tóxico</label>
+            <select id="filter-toxic" name="toxic">
+              <option value="">Todos</option>
+              <option value="false">No</option>
+              <option value="true">Sí</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-redacted">Redactado</label>
+            <select id="filter-redacted" name="redacted">
+              <option value="">Todos</option>
+              <option value="false">No</option>
+              <option value="true">Sí</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            <button type="button" id="clear-filters" class="btn btn-ghost">Limpiar</button>
+          </div>
+        </form>
+
+        <div class="status-row">
+          <div id="status-message" class="status-message" aria-live="polite">
+            Calculando métricas...
+          </div>
+          <div id="loaded-badge" class="badge">Cargados: 0</div>
+        </div>
+      </section>
+
+      <main class="panel">
+        <div class="section-controls">
+          <div class="inline-control">
+            <label for="sample-size">Tamaño de muestra:</label>
+            <select id="sample-size">
+              <option value="100">100 chats</option>
+              <option value="250">250 chats</option>
+              <option value="500" selected>500 chats</option>
+              <option value="1000">1000 chats</option>
+              <option value="2000">2000 chats</option>
+            </select>
+          </div>
+          <button type="button" id="refresh-metrics" class="btn">Actualizar métricas</button>
+        </div>
+
+        <section id="kpi-grid" class="kpi-grid" aria-label="Indicadores clave"></section>
+        <section id="charts-grid" class="charts-grid" aria-label="Gráficas de distribución"></section>
+      </main>
+    </div>
+
+    <script src="js/query_url.js"></script>
+    <script src="js/metricas.js"></script>
+  </body>
+</html>

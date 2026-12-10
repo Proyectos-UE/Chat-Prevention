@@ -1,1 +1,0 @@
-Welcome to the CP (Chat Prevention) repository
